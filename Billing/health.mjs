@@ -9,5 +9,8 @@ export async function capabilities(mode, env=process.env) {
     const u=new URL(env.LLM_BASE_URL);
     writer=!!env.LLM_MODEL && ['http:','https:'].includes(u.protocol) && !!u.hostname && !u.username && !u.password && !u.search && !u.hash;
   } catch {}
-  return {protocol_version:1, mode, billing_configured:true, speech_configured:cli && model, writing_configured:writer};
+  const speech = env.SPEECH_STREAM_PROVIDER === 'azure'
+    ? !!env.AZURE_SPEECH_KEY && /^[a-z0-9]+$/.test(env.AZURE_SPEECH_REGION || '')
+    : cli && model;
+  return {protocol_version:1, mode, billing_configured:true, speech_configured:speech, writing_configured:writer};
 }
