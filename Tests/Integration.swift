@@ -108,6 +108,8 @@ struct Integration {
         again.delete(again.draft!)
         try expect(again.drafts.count == 1 && again.draft?.id == complete.id, "History reselects a surviving draft")
         let element = AXUIElementCreateApplication(getpid())
+        try expect(InsertionTarget.secureFieldSubrole(kAXSecureTextFieldSubrole as String), "AX secure text field blocks shortcut capture")
+        try expect(!InsertionTarget.secureFieldSubrole(nil) && !InsertionTarget.secureFieldSubrole("AXSearchField"), "Normal and unspecified subroles are not treated as passwords")
         let target = InsertionTarget(pid: getpid(), element: element, selection: CFRange(location: 4, length: 0))
         let moved = InsertionTarget(pid: getpid(), element: element, selection: CFRange(location: 5, length: 0))
         let changed = InsertionTarget(pid: getpid(), element: AXUIElementCreateSystemWide(), selection: target.selection)

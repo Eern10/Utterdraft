@@ -77,6 +77,22 @@ struct InsertionTarget {
         return result
     }
 
+    static func secureFieldSubrole(_ subrole: String?) -> Bool {
+        subrole == kAXSecureTextFieldSubrole as String
+    }
+
+    // Read only the role of the focused field; never read its contents.
+    static func focusedFieldIsSecure() -> Bool {
+        guard AXIsProcessTrusted(),
+              let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              pid != ProcessInfo.processInfo.processIdentifier else { return false }
+        let application = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(application, 0.35)
+        guard let object = attribute(kAXFocusedUIElementAttribute, of: application),
+              CFGetTypeID(object) == AXUIElementGetTypeID() else { return false }
+        return secureFieldSubrole(attribute(kAXSubroleAttribute, of: object as! AXUIElement) as? String)
+    }
+
     static func capture() -> InsertionTarget? {
         guard AXIsProcessTrusted(),
               let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
@@ -87,7 +103,7 @@ struct InsertionTarget {
               CFGetTypeID(object) == AXUIElementGetTypeID() else { return nil }
         let element = object as! AXUIElement
         let subrole = attribute(kAXSubroleAttribute, of: element) as? String
-        guard subrole != kAXSecureTextFieldSubrole as String else { return nil }
+        guard !secureFieldSubrole(subrole) else { return nil }
         var settable = DarwinBoolean(false)
         guard AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) == .success,
               settable.boolValue, let range = attribute(kAXSelectedTextRangeAttribute, of: element),

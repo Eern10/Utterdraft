@@ -197,7 +197,13 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
 
     func toggle(external: Bool = false, commandInput: Bool = false) {
         if phase == .recording { finishRecording(); return }
-        guard phase == .idle, library != nil, require(.basic) else { return }
+        guard phase == .idle, library != nil else { return }
+        if external && InsertionTarget.focusedFieldIsSecure() {
+            showWindow?()
+            notify("Dictation is paused in password fields. Move to a regular text field and try again.")
+            return
+        }
+        guard require(.basic) else { return }
         recordingCommand = commandInput
         focusChanged = false
         destination = external && useCloud && shareAppContext ? NSWorkspace.shared.frontmostApplication?.localizedName ?? "" : ""
@@ -242,6 +248,12 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
 
     private func beginRecording() {
         guard let library else { return }
+        if external && InsertionTarget.focusedFieldIsSecure() {
+            setPhase(.idle); target = nil; external = false
+            showWindow?()
+            notify("Dictation is paused in password fields. Move to a regular text field and try again.")
+            return
+        }
         var created: Draft?
         do {
             let draft = try library.create(source: recordingCommand ? "Spoken command" : "Microphone", language:language)
