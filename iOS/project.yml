@@ -1,0 +1,21 @@
+name: SkillTypePhone
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  SkillTypePhone:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.eern10.skilltype.ios
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SkillType
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Record speech when you tap Record."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Transcribe your recording on supported devices."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
