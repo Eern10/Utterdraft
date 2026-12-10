@@ -123,6 +123,32 @@ final class LiveSpeech {
     func cancel() { job?.cancel(); socket?.cancel(with: .goingAway, reason: nil) }
 }
 
+// A conservative energy gate for provisional local previews only.
+// It never edits, trims or rejects the saved recording or final transcript.
+enum PreviewVoiceActivity {
+    static func hasSustainedSignal(_ pcm: Data) -> Bool {
+        let frameBytes = 640 // 20 ms of mono PCM16 at 16 kHz.
+        let frameCount = pcm.count / frameBytes
+        guard frameCount >= 3 else { return false }
+        return pcm.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            var history = 0
+            for frame in max(0, frameCount - 100)..<frameCount {
+                let start = frame * frameBytes
+                var energy: Int64 = 0
+                for i in stride(from: start, to: start + frameBytes, by: 2) {
+                    let bits = UInt16(bytes[i]) | (UInt16(bytes[i + 1]) << 8)
+                    let sample = Int64(Int16(bitPattern: bits))
+                    energy += sample * sample
+                }
+                // Three active frames in 120 ms reject an isolated transient.
+                history = ((history << 1) | (energy >= 320 * 200 * 200 ? 1 : 0)) & 0x3f
+                if history.nonzeroBitCount >= 3 { return true }
+            }
+            return false
+        }
+    }
+}
+
 // One recognizer at a time. A preview owns its temporary WAV and can never
 // overwrite the final transcript or the microphone recovery file.
 struct LocalPreview {
@@ -152,7 +178,8 @@ struct LocalPreview {
             if window.count > 192000 { window = Data(window.suffix(192000)) }
             if fresh >= 64000 {
                 fresh = 0
-                if let text = try? recognize(window, engine: engine, language: language), !Task.isCancelled {
+                if PreviewVoiceActivity.hasSustainedSignal(window),
+                   let text = try? recognize(window, engine: engine, language: language), !Task.isCancelled {
                     await publish(text)
                 }
             }
