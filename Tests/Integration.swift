@@ -23,6 +23,11 @@ struct Integration {
         let temp = URL(fileURLWithPath: args[2])
         let engine = LocalEngine(executable: app.appendingPathComponent("Contents/Helpers/whisper-cli"),
                                  model: app.appendingPathComponent("Contents/Resources/ggml-base-q5_1.bin"))
+        let quietPreview = Data(repeating: 0, count: 640 * 8)
+        let loudFrame = Data(repeating: 4, count: 640)
+        try expect(!PreviewVoiceActivity.hasSustainedSignal(quietPreview), "Preview gate skips silence")
+        try expect(!PreviewVoiceActivity.hasSustainedSignal(loudFrame + quietPreview), "Preview gate skips a single transient frame")
+        try expect(PreviewVoiceActivity.hasSustainedSignal(loudFrame + loudFrame + loudFrame + quietPreview), "Preview gate accepts a sustained PCM signal")
         var reader = RecordingReader(app.appendingPathComponent("Contents/Resources/Sample.wav"))
         let initial = try reader.read()
         let partial = try LocalPreview.recognize(Data(initial.prefix(192000)), engine: engine, language: "en")
