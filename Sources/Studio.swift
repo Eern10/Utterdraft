@@ -5,7 +5,7 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Page: String, CaseIterable { case studio = "Studio", notetaker = "Notetaker", insights = "Insights", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Phrasebook", settings = "Preferences", plans = "Plans" }
+enum Page: String, CaseIterable { case studio = "Studio", notetaker = "Notetaker", insights = "Insights", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Dictionary", snippets = "Snippets", style = "Style", transforms = "Transforms", scratchpad = "Scratchpad", settings = "Preferences", plans = "Plans" }
 enum Phase { case idle, permission, recording, recognizing }
 struct Notice: Identifiable { let id = UUID(); let text: String }
 
@@ -50,6 +50,17 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     func removeSpelling(_ term: String, locale: String = "*") {
         do { try vocabulary?.remove(locale:locale,phrase:term); memoryEntries = try vocabulary?.entries() ?? [] }
         catch { notify(error.localizedDescription) }
+    }
+
+    @Published var profileStyles: [String:String] = [:] {
+        didSet { defaults.set(profileStyles, forKey: "writingProfiles.v1") }
+    }
+    private var captureStyle: WritingStyle?
+    func style(for profile: WritingProfile) -> WritingStyle? {
+        WritingStyle(rawValue: profileStyles[profile.rawValue] ?? "")
+    }
+    func setStyle(_ style: WritingStyle?, for profile: WritingProfile) {
+        profileStyles[profile.rawValue] = style?.rawValue
     }
 
     @Published var writingStyle: WritingStyle {
@@ -152,6 +163,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         self.engine = engine
         self.defaults = defaults
         self.writingStyle = WritingStyle(rawValue: defaults.string(forKey: "writingStyle") ?? "") ?? .original
+        self.profileStyles = defaults.dictionary(forKey:"writingProfiles.v1") as? [String:String] ?? [:]
         self.holdToTalk = defaults.bool(forKey: "holdToTalk")
         self.snippets = defaults.dictionary(forKey: "snippets") as? [String: String] ?? [:]
         self.legacySpellings = defaults.dictionary(forKey: "spellings") as? [String: String] ?? [:]
@@ -204,6 +216,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
             return
         }
         guard require(.basic) else { return }
+        captureStyle = external ? style(for: WritingProfile.classify(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)) : nil
         recordingCommand = commandInput
         focusChanged = false
         destination = external && useCloud && shareAppContext ? NSWorkspace.shared.frontmostApplication?.localizedName ?? "" : ""
@@ -259,7 +272,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
             let draft = try library.create(source: recordingCommand ? "Spoken command" : "Microphone", language:language)
             created = draft
             let route = useCloud && !recordingCommand ? try billing.cloudRoute(context:["app":external ? destination : "", "tone":tone,
-                "style":billing.allows(.classic) ? writingStyle.rawValue : WritingStyle.original.rawValue],
+                "style":billing.allows(.classic) ? (captureStyle ?? writingStyle).rawValue : WritingStyle.original.rawValue],
                 vocabulary:billing.allows(.classic) ? spellings : [:]) : nil
             let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000,
                 AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
@@ -388,7 +401,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     private func recognize(_ draft: Draft, importing source: URL? = nil, commandCapture: Bool = false) {
         guard let library else { return }
         let url = library.audio(draft.id), engine = self.engine
-        let style: WritingStyle = billing.allows(.classic) ? writingStyle : .original, rules = billing.allows(.classic) ? rules(for:draft.language) : [:], expansions = billing.allows(.standard) ? snippets : [:]
+        let style: WritingStyle = billing.allows(.classic) ? (external ? captureStyle ?? writingStyle : writingStyle) : .original, rules = billing.allows(.classic) ? rules(for:draft.language) : [:], expansions = billing.allows(.standard) ? snippets : [:]
         current = draft.id; selected = draft.id; message = nil
         setPhase(.recognizing)
         let live = liveSpeech

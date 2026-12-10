@@ -92,6 +92,7 @@ private struct LocalNote: Identifiable, Codable {
 
 struct LocalNotetaker: View {
     @ObservedObject var app: Studio
+    var scratch = false
     @State private var notes: [LocalNote] = []
     @State private var selection: UUID?
     @State private var query = ""
@@ -105,7 +106,7 @@ struct LocalNotetaker: View {
     @State private var loaded = false
 
     private var notesFile: URL? {
-        app.library?.root.deletingLastPathComponent().appendingPathComponent("meeting-notes-v1.json")
+        app.library?.root.deletingLastPathComponent().appendingPathComponent(scratch ? "scratchpad-v1.json" : "meeting-notes-v1.json")
     }
     private var filtered: [LocalNote] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -119,8 +120,14 @@ struct LocalNotetaker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if scratch {
+                WritingBanner(title: "Catch a thought before it goes",
+                              detail: "Draft a message, save an idea, or jot down a list. These notes stay on this Mac.",
+                              icon: "square.and.pencil")
+            }
             HStack(spacing: 8) {
-                Button { edit(nil) } label: { Label("New note", systemImage: "plus") }.buttonStyle(ActionStyle(primary: true))
+                Button { edit(nil) } label: { Label(scratch ? "Start new note" : "New note", systemImage: "plus") }
+                    .buttonStyle(ActionStyle(primary: true)).keyboardShortcut("n", modifiers: [.command,.shift])
                 Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }.buttonStyle(ActionStyle())
                 Menu("Dictation") {
                     Button("Open Studio") { app.page = .studio }
@@ -140,7 +147,7 @@ struct LocalNotetaker: View {
                             .font(.system(size: 17, weight: .semibold))
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
                         .background(Color.rail, in: RoundedRectangle(cornerRadius: 12))
-                    SmallLabel(text: "Past notes")
+                    SmallLabel(text: scratch ? "Recents" : "Past notes")
                     if filtered.isEmpty {
                         Text(notes.isEmpty ? "Your notes will appear here." : "No notes match your search.")
                             .font(.callout).foregroundStyle(Color.muted)

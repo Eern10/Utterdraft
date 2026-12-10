@@ -71,7 +71,11 @@ struct StudioView: View {
                 case .command: CommandWorkspace(app:app)
                 case .studio: recordingPage
                 case .library: history
-                case .phrases: Phrasebook(app: app)
+                case .phrases: WritingCollection(app: app, dictionary: true)
+                case .snippets: WritingCollection(app: app, dictionary: false)
+                case .style: StyleProfiles(app: app)
+                case .transforms: TransformsScreen(app: app)
+                case .scratchpad: LocalNotetaker(app: app, scratch: true)
                 case .settings: preferences
                 case .plans: Plans(billing:app.billing)
                 }
@@ -105,10 +109,11 @@ struct StudioView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) { Mark(); Text("SkillType").font(.system(size: 23, weight: .semibold, design: .serif)) }
                 .padding(.bottom, 36)
+            ScrollView { VStack(alignment: .leading, spacing: 0) {
             ForEach(Page.allCases, id: \.self) { page in
                 Button { app.page = page } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: page == .studio ? "waveform" : page == .notetaker ? "note.text" : page == .insights ? "chart.bar.xaxis" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : "slider.horizontal.3")
+                        Image(systemName: page == .studio ? "waveform" : page == .notetaker ? "note.text" : page == .insights ? "chart.bar.xaxis" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : page == .snippets ? "scissors" : page == .style ? "textformat" : page == .transforms ? "wand.and.stars" : page == .scratchpad ? "square.and.pencil" : "slider.horizontal.3")
                             .font(.system(size: 14, weight: .medium)).frame(width: 18)
                         Text(page.rawValue).font(.system(size: 13, weight: app.page == page ? .semibold : .regular))
                         Spacer()
@@ -117,7 +122,8 @@ struct StudioView: View {
                     .foregroundStyle(app.page == page ? Color.paper : Color.muted)
                 }.buttonStyle(.plain).padding(.bottom, 5)
             }
-            Spacer()
+            } }.scrollIndicators(.hidden)
+            Spacer(minLength: 8)
             Button { showTour = true } label: {
                 Label("Quick start", systemImage: "sparkles").font(.system(size: 12, weight: .medium))
             }.buttonStyle(.plain).padding(.bottom, 14)

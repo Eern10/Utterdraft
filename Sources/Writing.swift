@@ -53,3 +53,32 @@ struct ShortcutGesture {
         return holdingRecording ? .finish : .none
     }
 }
+
+enum WritingProfile: String, CaseIterable {
+    case personal = "Personal messages", work = "Work messages", email = "Email", other = "Other"
+    static func classify(_ bundleID: String?) -> Self {
+        switch bundleID?.lowercased() {
+        case "com.apple.mobileSMS".lowercased(), "com.hnc.discord": return .personal
+        case "com.tinyspeck.slackmacgap", "com.microsoft.teams2", "com.microsoft.teams": return .work
+        case "com.apple.mail", "com.microsoft.outlook": return .email
+        default: return .other
+        }
+    }
+}
+
+struct TermImport {
+    static func parse(_ input: String) throws -> [(String, String)] {
+        let lines = input.split(whereSeparator: \.isNewline).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard (1...100).contains(lines.count) else { throw AppIssue("Import 1–100 tab-separated rows.") }
+        var seen = Set<String>()
+        return try lines.map { line in
+            let fields = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            guard fields.count == 2 else { throw AppIssue("Each row must be a phrase, a tab, and replacement text.") }
+            let key = String(fields[0]).trimmingCharacters(in: .whitespaces)
+            let value = String(fields[1]).trimmingCharacters(in: .whitespaces)
+            guard !key.isEmpty, key.count <= 100, !value.isEmpty, value.count <= 1200, seen.insert(key.lowercased()).inserted
+            else { throw AppIssue("Import contains a duplicate, blank, or oversized entry.") }
+            return (key,value)
+        }
+    }
+}

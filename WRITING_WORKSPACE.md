@@ -1,0 +1,3 @@
+# Writing workspace
+
+Dictionary and Snippets are separate pages that use the existing local stores and plan gates. They support searching, adding, updating, and tab-separated import; existing keys are skipped. The dictionary's preview is a text correction, not ASR training. Style allows Original or Light cleanup per known native app category, resolving the profile at hotkey start without reading window contents. Browser apps are not classified by page. Scratchpad stores local drafts separately from Notetaker. Transforms includes local polish, bullet formatting, customizable prefix/suffix, and a link to AI Edit for model-backed steps. Transforms are preview-first, not auto-applied. No team sync, third-party branding or assets, or user data from screenshots are bundled.

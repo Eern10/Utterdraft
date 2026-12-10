@@ -23,6 +23,11 @@ struct Integration {
         let temp = URL(fileURLWithPath: args[2])
         let engine = LocalEngine(executable: app.appendingPathComponent("Contents/Helpers/whisper-cli"),
                                  model: app.appendingPathComponent("Contents/Resources/ggml-base-q5_1.bin"))
+        try expect(WritingProfile.classify("com.apple.mail") == .email && WritingProfile.classify("com.example.browser") == .other,
+                   "App profiles classify known apps and leave browsers in Other")
+        let importedTerms = try TermImport.parse("sip four eighty\tSIP 480\nNet call\tNetcall")
+        try expect(importedTerms.count == 2 && importedTerms[0].1 == "SIP 480", "TSV vocabulary import parses complete rows")
+        try expect((try? TermImport.parse("duplicate\tone\nDUPLICATE\ttwo")) == nil, "TSV vocabulary import rejects duplicate keys")
         let quietPreview = Data(repeating: 0, count: 640 * 8)
         let loudFrame = Data(repeating: 4, count: 640)
         try expect(!PreviewVoiceActivity.hasSustainedSignal(quietPreview), "Preview gate skips silence")
