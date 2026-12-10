@@ -5,7 +5,7 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Page: String, CaseIterable { case studio = "Studio", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Phrasebook", settings = "Preferences", plans = "Plans" }
+enum Page: String, CaseIterable { case studio = "Studio", notetaker = "Notetaker", insights = "Insights", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Phrasebook", settings = "Preferences", plans = "Plans" }
 enum Phase { case idle, permission, recording, recognizing }
 struct Notice: Identifiable { let id = UUID(); let text: String }
 
@@ -417,6 +417,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                 let command = WritingTools.snippetName(text)
                 let snippet = command.hasPrefix("insert ") ? expansions[String(command.dropFirst(7))] : nil
                 completed.text = commandCapture || warning != nil ? text : snippet ?? WritingTools.output(formatted, language: draft.language, style: style, spellings: rules, snippets: [:])
+                completed.wasAutoEdited = !commandCapture && completed.text != text
                 completed.duration = duration; completed.problem = nil
                 try put(completed)
                 do { try FileManager.default.removeItem(at: url) }

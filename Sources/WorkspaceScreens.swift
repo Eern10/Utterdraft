@@ -1,0 +1,422 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+
+private let workspaceTeal = Color(red: 0.10, green: 0.37, blue: 0.37)
+private let workspaceLilac = Color(red: 0.91, green: 0.88, blue: 0.97)
+
+private enum UseCase: String, CaseIterable, Identifiable {
+    case ai = "Chat with AI", note = "Take a note", message = "Write a message", email = "Draft an email"
+    case post = "Write a post", document = "Write a document", code = "Draft a coding prompt"
+    var id: String { rawValue }
+    var page: Page { self == .note ? .notetaker : .studio }
+    var icon: String {
+        switch self {
+        case .ai: return "sparkles"
+        case .note: return "note.text"
+        case .message: return "bubble.left"
+        case .email: return "envelope"
+        case .post: return "text.bubble"
+        case .document: return "doc.text"
+        case .code: return "chevron.left.forwardslash.chevron.right"
+        }
+    }
+    var example: String {
+        switch self {
+        case .ai: return "Explain this error in plain English and suggest what I should check first."
+        case .note: return "Compare the two audio tests and write down what changed."
+        case .message: return "Quick update: the logs are ready. I’ll send the summary by five."
+        case .email: return "Hi Maya, could we move our review to Thursday afternoon?"
+        case .post: return "The best product ideas often come from a small problem you solve every day."
+        case .document: return "This guide explains how to reproduce the issue and confirm the fix."
+        case .code: return "Add a regression test for switching windows while dictation is active."
+        }
+    }
+}
+
+struct WorkspaceTour: View {
+    var shortcut: String
+    var finish: (Page?) -> Void
+    @State private var selected: UseCase = .ai
+
+    var body: some View {
+        HStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("What would you like to write?")
+                    .font(.system(size: 30, weight: .medium, design: .serif))
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(UseCase.allCases) { choice in
+                    Button { selected = choice } label: {
+                        Label(choice.rawValue, systemImage: choice.icon)
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10).frame(height: 30)
+                            .background(selected == choice ? workspaceLilac : .clear,
+                                        in: RoundedRectangle(cornerRadius: 7))
+                    }.buttonStyle(.plain)
+                    .accessibilityAddTraits(selected == choice ? .isSelected : [])
+                }
+                HStack {
+                    Button("Skip") { finish(nil) }.buttonStyle(ActionStyle())
+                    Button("Open workspace") { finish(selected.page) }
+                        .buttonStyle(ActionStyle(primary: true))
+                }
+            }.frame(width: 228, alignment: .leading)
+            VStack(alignment: .leading, spacing: 16) {
+                SmallLabel(text: "Example · \(selected.rawValue)")
+                Image(systemName: selected.icon).font(.system(size: 25)).foregroundStyle(workspaceTeal)
+                Text(selected.example).font(.system(size: 20, weight: .medium, design: .serif))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 20)
+                Label(selected == .note ? "Create a local note or bring in a transcript." :
+                      "In Studio, record a draft to review and copy.", systemImage: "waveform")
+                    .font(.callout).foregroundStyle(Color.muted)
+            }.padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 18))
+            .padding(5)
+            .background(LinearGradient(colors: [workspaceLilac, .pale, .rail],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 22))
+        }.padding(24).frame(width: 700, height: 494)
+            .background(Color.paper).foregroundStyle(Color.ink)
+    }
+}
+
+private struct LocalNote: Identifiable, Codable {
+    var id = UUID()
+    var date = Date()
+    var title: String
+    var body: String
+}
+
+struct LocalNotetaker: View {
+    @ObservedObject var app: Studio
+    @State private var notes: [LocalNote] = []
+    @State private var selection: UUID?
+    @State private var query = ""
+    @State private var draftTitle = ""
+    @State private var draftBody = ""
+    @State private var showingEditor = false
+    @State private var editing: UUID?
+    @State private var importing = false
+    @State private var deleting: LocalNote?
+    @State private var problem: String?
+    @State private var loaded = false
+
+    private var notesFile: URL? {
+        app.library?.root.deletingLastPathComponent().appendingPathComponent("meeting-notes-v1.json")
+    }
+    private var filtered: [LocalNote] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return notes.filter { term.isEmpty || $0.title.localizedCaseInsensitiveContains(term) ||
+            $0.body.localizedCaseInsensitiveContains(term) }
+    }
+    private var selected: LocalNote? { filtered.first { $0.id == selection } }
+    private var newestDictation: Draft? {
+        app.drafts.first { $0.source == "Microphone" && !$0.pending && !$0.text.isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Button { edit(nil) } label: { Label("New note", systemImage: "plus") }.buttonStyle(ActionStyle(primary: true))
+                Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }.buttonStyle(ActionStyle())
+                Menu("Dictation") {
+                    Button("Open Studio") { app.page = .studio }
+                    Button("Use latest dictation") { if let newestDictation { edit(nil, prefill: newestDictation.text) } }
+                        .disabled(newestDictation == nil)
+                }
+                Spacer(minLength: 0)
+            }
+            if let problem { Text(problem).font(.callout).foregroundStyle(Color.ember) }
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("Search local notes", text: $query).textFieldStyle(.roundedBorder)
+                    VStack(alignment: .leading, spacing: 5) {
+                        SmallLabel(text: "Today")
+                        let count = notes.filter { Calendar.current.isDateInToday($0.date) }.count
+                        Text(count == 0 ? "No notes today" : "\(count) notes saved")
+                            .font(.system(size: 17, weight: .semibold))
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                        .background(Color.rail, in: RoundedRectangle(cornerRadius: 12))
+                    SmallLabel(text: "Past notes")
+                    if filtered.isEmpty {
+                        Text(notes.isEmpty ? "Your notes will appear here." : "No notes match your search.")
+                            .font(.callout).foregroundStyle(Color.muted)
+                    }
+                    ScrollView {
+                        LazyVStack(spacing: 6) {
+                            ForEach(filtered) { note in
+                                Button { selection = note.id } label: {
+                                    HStack(spacing: 9) {
+                                        Image(systemName: "doc.text").foregroundStyle(workspaceTeal)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(note.title).lineLimit(1).fontWeight(.medium)
+                                            Text(note.date, style: .date).font(.caption).foregroundStyle(Color.muted)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(selection == note.id ? workspaceLilac : Color.rail,
+                                                    in: RoundedRectangle(cornerRadius: 8))
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .topLeading)
+                Divider()
+                VStack(alignment: .leading, spacing: 12) {
+                    SmallLabel(text: "Overview")
+                    if let note = selected {
+                        Text(note.title).font(.system(size: 20, weight: .semibold)).lineLimit(2)
+                        Text(note.date, style: .date).font(.caption).foregroundStyle(Color.muted)
+                        ScrollView {
+                            Text(note.body).textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
+                        HStack {
+                            Button("Edit") { edit(note) }.buttonStyle(ActionStyle())
+                            Button("Copy") { NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(note.body, forType: .string)
+                            }.buttonStyle(ActionStyle())
+                            Button(role: .destructive) { deleting = note } label: {
+                                Image(systemName: "trash")
+                            }.buttonStyle(.borderless).accessibilityLabel("Delete note")
+                        }
+                    } else {
+                        Text("Select a note to read it here.").font(.callout).foregroundStyle(Color.muted)
+                        Spacer()
+                    }
+                }.frame(minWidth: 180, idealWidth: 230, maxWidth: 300, alignment: .topLeading)
+            }
+            Label("Notes stay on this Mac. No automatic meeting recording.", systemImage: "lock")
+                .font(.caption).foregroundStyle(Color.muted)
+        }
+        .onAppear { load() }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .utf8PlainText]) { result in
+            do {
+                let url = try result.get()
+                let granted = url.startAccessingSecurityScopedResource()
+                defer { if granted { url.stopAccessingSecurityScopedResource() } }
+                if (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) > 200_000 {
+                    throw AppIssue("Choose a UTF-8 text file under 200 KB.")
+                }
+                edit(nil, prefill: try String(contentsOf: url, encoding: .utf8),
+                     title: url.deletingPathExtension().lastPathComponent)
+            } catch { problem = "The note couldn’t be imported. Choose a UTF-8 text file under 200 KB." }
+        }
+        .sheet(isPresented: $showingEditor) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(editing == nil ? "New local note" : "Edit local note").font(.title2.bold())
+                TextField("Title", text: $draftTitle).textFieldStyle(.roundedBorder)
+                TextEditor(text: $draftBody).padding(6)
+                    .accessibilityLabel("Note text")
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.rule))
+                if let problem { Text(problem).font(.caption).foregroundStyle(Color.ember) }
+                HStack {
+                    Spacer()
+                    Button("Cancel") { showingEditor = false }
+                    Button("Save note") { commit() }.buttonStyle(ActionStyle(primary: true))
+                        .disabled(draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                  draftBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.padding(20).frame(width: 510, height: 390).background(Color.paper)
+        }
+        .confirmationDialog("Delete this local note?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete note", role: .destructive) {
+                if let id = deleting?.id { persist(notes.filter { $0.id != id }); if selection == id { selection = nil } }
+                deleting = nil
+            }
+        }
+    }
+
+    private func edit(_ note: LocalNote?, prefill: String = "", title: String = "") {
+        editing = note?.id; draftTitle = note?.title ?? title; draftBody = note?.body ?? prefill
+        showingEditor = true
+    }
+    private func load() {
+        guard let notesFile else { problem = "Local note storage is unavailable."; return }
+        if FileManager.default.fileExists(atPath: notesFile.path) {
+            do { notes = try JSONDecoder().decode([LocalNote].self, from: Data(contentsOf: notesFile)) }
+            catch { problem = "Existing notes could not be read. They have not been changed."; return }
+        }
+        loaded = true
+        if selection == nil { selection = notes.first?.id }
+    }
+    @discardableResult private func persist(_ updated: [LocalNote]) -> Bool {
+        guard loaded, let notesFile else { problem = "Safe local note storage is unavailable."; return false }
+        do {
+            try JSONEncoder().encode(updated).write(to: notesFile, options: .atomic)
+            notes = updated; problem = nil; return true
+        } catch { problem = "Couldn’t save notes on this Mac."; return false }
+    }
+    private func commit() {
+        let title = String(draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
+        guard draftBody.utf8.count <= 200_000, !title.isEmpty,
+              !draftBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            problem = "Enter a title and note text under 200 KB."; return
+        }
+        var updated = notes
+        let id: UUID
+        if let editing, let i = updated.firstIndex(where: { $0.id == editing }) {
+            id = editing; updated[i].title = title; updated[i].body = draftBody
+        } else {
+            let note = LocalNote(title: title, body: draftBody)
+            id = note.id; updated.insert(note, at: 0)
+        }
+        if persist(updated) { selection = id; query = ""; showingEditor = false }
+    }
+}
+
+private enum UsageTag: String, CaseIterable {
+    case other = "Other tasks", ai = "AI prompts", email = "Emails", work = "Work messages"
+    case personal = "Personal messages", docs = "Documents"
+}
+
+struct UsageInsights: View {
+    let drafts: [Draft]
+    @AppStorage("skilltype.insights.categories.v1") private var savedTags: Data = Data()
+    @State private var voiceTab = false
+    @State private var selectedID: UUID?
+    private let calendar = Calendar.current
+
+    private var recordings: [Draft] {
+        drafts.filter { $0.source == "Microphone" && !$0.pending && $0.words > 0 }
+    }
+    private var tags: [String: String] { (try? JSONDecoder().decode([String:String].self, from: savedTags)) ?? [:] }
+    private var words: Int { recordings.reduce(0) { $0 + $1.words } }
+    private var seconds: Double { recordings.reduce(0) { $0 + max(0, $1.duration) } }
+    private var wpm: Int {
+        let timed = recordings.filter { $0.duration >= 1 && $0.duration.isFinite }
+        let duration = timed.reduce(0) { $0 + $1.duration }
+        guard duration > 0 else { return 0 }
+        return Int((Double(timed.reduce(0) { $0 + $1.words }) * 60 / duration).rounded())
+    }
+    private var changes: Int { recordings.filter { $0.wasAutoEdited == true }.count }
+    private var knownChanges: Int { recordings.filter { $0.wasAutoEdited != nil }.count }
+    private var days: [Date: Int] { Dictionary(grouping: recordings, by: { calendar.startOfDay(for: $0.date) }).mapValues(\.count) }
+    private var streak: Int {
+        let today = calendar.startOfDay(for: Date())
+        var cursor = days[today] == nil ? (calendar.date(byAdding: .day, value: -1, to: today) ?? today) : today
+        var count = 0
+        while days[cursor] != nil, let previous = calendar.date(byAdding: .day, value: -1, to: cursor), previous < cursor {
+            count += 1; cursor = previous
+        }
+        return count
+    }
+    private var best: Int {
+        var longest = 0, run = 0
+        var previous: Date?
+        for day in days.keys.sorted() {
+            run = previous.flatMap { calendar.date(byAdding: .day, value: 1, to: $0) } == day ? run + 1 : 1
+            longest = max(run, longest); previous = day
+        }
+        return longest
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Picker("Insights view", selection: $voiceTab) {
+                Text("Your usage").tag(false)
+                Text("Your voice").tag(true)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 225)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 10) {
+                        metric(wpm > 0 ? "\(wpm)" : "—", "Words per minute", "speedometer")
+                        metric(knownChanges > 0 ? "\(changes)" : "—", "Dictations auto-edited", "wand.and.stars")
+                        metric("\(words)", "Words dictated", "text.alignleft")
+                    }
+                    if voiceTab {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Your voice on this Mac").font(.headline)
+                            Text("\(recordings.count) dictations · \(Int(seconds / 60)) min recorded")
+                            Text("Speaking speed is calculated from completed microphone dictations. Imports and samples don’t count.")
+                                .font(.callout).foregroundStyle(Color.muted)
+                        }.panelCard()
+                    } else {
+                        HStack(alignment: .top, spacing: 12) {
+                            categories.panelCard()
+                            activity.panelCard()
+                        }
+                    }
+                    Text("Based on saved microphone dictations only. Older entries may not have auto-edit data.")
+                        .font(.caption).foregroundStyle(Color.muted)
+                }.padding(.bottom, 10)
+            }
+        }
+    }
+
+    private func metric(_ value: String, _ title: String, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Image(systemName: icon).foregroundStyle(workspaceTeal)
+            Text(value).font(.system(size: 27, weight: .semibold, design: .monospaced))
+            Text(title).font(.caption).foregroundStyle(Color.muted)
+        }.panelCard()
+    }
+    private var categories: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Desktop usage").font(.headline)
+            ForEach(UsageTag.allCases, id: \.self) { tag in
+                let total = recordings.filter { (tags[$0.id.uuidString] ?? UsageTag.other.rawValue) == tag.rawValue }.count
+                HStack {
+                    Text(tag.rawValue).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text("\(total)").monospacedDigit()
+                }.font(.caption)
+                GeometryReader { proxy in
+                    Capsule().fill(workspaceTeal.opacity(0.75)).frame(width: recordings.isEmpty ? 0 :
+                        proxy.size.width * Double(total) / Double(recordings.count))
+                }.frame(height: 3).background(Color.rule, in: Capsule()).accessibilityHidden(true)
+            }
+            if !recordings.isEmpty {
+                Picker("Choose dictation", selection: $selectedID) {
+                    Text("Tag a dictation…").tag(UUID?.none)
+                    ForEach(Array(recordings.prefix(30))) { draft in
+                        Text(draft.date.formatted(date: .abbreviated, time: .shortened)).tag(Optional(draft.id))
+                    }
+                }.labelsHidden()
+                if let selectedID {
+                    Menu("Set category") {
+                        ForEach(UsageTag.allCases, id: \.self) { tag in
+                            Button(tag.rawValue) {
+                                var updated = tags; updated[selectedID.uuidString] = tag.rawValue
+                                if let encoded = try? JSONEncoder().encode(updated) { savedTags = encoded }
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Categories are chosen by you. Other apps aren’t monitored.")
+                .font(.caption2).foregroundStyle(Color.muted)
+        }
+    }
+    private var activity: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(streak)-day streak").font(.headline)
+            Text("Longest: \(best) days").font(.caption).foregroundStyle(Color.muted)
+            let today = calendar.startOfDay(for: Date())
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                ForEach(Array((0..<56).reversed()), id: \.self) { offset in
+                    let day = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
+                    let n = days[day, default: 0]
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(n == 0 ? Color.rule.opacity(0.5) : workspaceTeal.opacity(min(1, 0.35 + Double(n) * 0.15)))
+                        .frame(height: 13)
+                        .help("\(day.formatted(date: .abbreviated, time: .omitted)): \(n) dictations")
+                        .accessibilityLabel("\(day.formatted(date: .abbreviated, time: .omitted)), \(n) dictations")
+                }
+            }
+            Text("Last 8 weeks").font(.caption).foregroundStyle(Color.muted)
+        }
+    }
+}
+
+private extension View {
+    func panelCard() -> some View {
+        padding(13).frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(Color.rail, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.rule.opacity(0.55)))
+    }
+}

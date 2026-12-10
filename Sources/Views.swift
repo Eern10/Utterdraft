@@ -43,6 +43,8 @@ struct ActionStyle: ButtonStyle {
 
 struct StudioView: View {
     @ObservedObject var app: Studio
+    @AppStorage("skilltype.workspaceTourSeen") private var tourSeen = false
+    @State private var showTour = false
     @State private var editing: Draft?
     @State private var removing: Draft?
     @State private var query = ""
@@ -63,6 +65,8 @@ struct StudioView: View {
                     }
                 }.padding(.bottom, 20)
                 switch app.page {
+                case .notetaker: LocalNotetaker(app: app)
+                case .insights: UsageInsights(drafts: app.drafts)
                 case .aiEdit: EditWorkspace(app:app)
                 case .command: CommandWorkspace(app:app)
                 case .studio: recordingPage
@@ -81,6 +85,14 @@ struct StudioView: View {
             microphoneAccess = AVCaptureDevice.authorizationStatus(for: .audio)
             insertionAccess = AXIsProcessTrusted()
         }
+        .onAppear { if !tourSeen { showTour = true } }
+        .sheet(isPresented: $showTour, onDismiss: { tourSeen = true }) {
+            WorkspaceTour(shortcut: app.shortcut.rawValue) { page in
+                tourSeen = true
+                showTour = false
+                if let page { app.page = page }
+            }
+        }
         .sheet(item: $editing) { draft in Editor(app: app, draft: draft) }
         .alert("Delete this draft?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button("Delete", role: .destructive) { if let removing { app.delete(removing) }; removing = nil }
@@ -96,7 +108,7 @@ struct StudioView: View {
             ForEach(Page.allCases, id: \.self) { page in
                 Button { app.page = page } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: page == .studio ? "waveform" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : "slider.horizontal.3")
+                        Image(systemName: page == .studio ? "waveform" : page == .notetaker ? "note.text" : page == .insights ? "chart.bar.xaxis" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : "slider.horizontal.3")
                             .font(.system(size: 14, weight: .medium)).frame(width: 18)
                         Text(page.rawValue).font(.system(size: 13, weight: app.page == page ? .semibold : .regular))
                         Spacer()
@@ -106,6 +118,9 @@ struct StudioView: View {
                 }.buttonStyle(.plain).padding(.bottom, 5)
             }
             Spacer()
+            Button { showTour = true } label: {
+                Label("Quick start", systemImage: "sparkles").font(.system(size: 12, weight: .medium))
+            }.buttonStyle(.plain).padding(.bottom, 14)
             Rectangle().fill(Color.rule).frame(height: 1).padding(.bottom, 14)
             Label("On-device engine", systemImage: "cpu").font(.system(size: 12, weight: .semibold))
             Text("Whisper · Base").font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.muted).padding(.leading, 21).padding(.top, 4)
