@@ -1,3 +1,4 @@
+import {capabilities} from "./health.mjs";
 import {editSelection} from './edit.mjs';
 import {attachSpeech} from './stream.mjs';
 import {dictate} from './cloud.mjs';
@@ -39,6 +40,7 @@ const server = http.createServer(async(req,res)=>{
   const reply = (code,value)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(value));};
   try {
     const path = req.url.split('?')[0];
+    if (req.method === 'GET' && path === '/healthz') return reply(200,await capabilities(mode,env));
     if (req.method === 'GET' && assets.has(path)) {
       const [name,type] = assets.get(path);res.setHeader('content-type',type+'; charset=utf-8');
       res.end(readFileSync(new URL('public/'+name,import.meta.url))); return;
@@ -71,4 +73,4 @@ const server = http.createServer(async(req,res)=>{
   }
 });
 const speech = attachSpeech(server, service);
-server.listen(Number(env.PORT || 8787),env.HOST || '127.0.0.1',()=>console.log('SkillType billing ready ('+mode+').'));
+server.listen(Number(env.PORT || 8787),env.HOST || "127.0.0.1",()=>console.log("SkillType gateway listening on port "+server.address().port+" ("+mode+")."));

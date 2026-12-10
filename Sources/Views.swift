@@ -253,6 +253,7 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SmallLabel(text: "Transcription")
+                BackendConnectionStatus(billing:app.billing)
                 Toggle("Use hosted speech recognition",isOn:$app.useCloud).disabled(app.billing.config.endpoint == nil || app.busy)
                 Text(app.billing.config.endpoint == nil ? "Offline mode is active. Hosted dictation requires a configured service." : "When enabled, microphone audio streams during recording. Personal vocabulary, tone and optionally the destination app name are sent to the merchant’s speech service.").foregroundStyle(Color.muted)
                 if app.useCloud {
