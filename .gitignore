@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+node_modules/
+build/
+*.app/
+*.dmg
+*.sqlite*
+*.pem
+*.key
+*.wav
+*.m4a

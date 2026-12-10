@@ -1,1 +1,49 @@
-# skilltype
+# SkillType for Mac
+
+SkillType turns speech into editable text on Apple silicon Macs running macOS 14 or later. The installer includes the multilingual speech model. Dictation, cleanup, phrase replacements, and history work offline.
+
+## Use the three modes
+
+- **Studio** records speech, shows a rolling preview and saves the complete transcript on Finish. Enable Accessibility for insertion into supported editors.
+- **AI Edit** rewrites, summarizes, translates or formats pasted text. Control–Option–E captures an explicit selection in a supported editor. Review the preview, return to the same selection and press the same shortcut to apply it. The local writer requires an available Apple Intelligence model on macOS 26 or newer. A merchant-connected app also offers an explicit hosted edit option.
+- **Agent Command** accepts a typed instruction or records one when you click Speak instruction. Choose History, a UTF-8 text file, or an authorized calendar. Search prepares a draft with source references. Approve and save writes it to History. A literal instruction such as `find: Friday` works offline without a writing model. Calendar search reads event titles for the next seven days and requires macOS permission.
+
+Phrasebook stores shared and language-specific replacements on this Mac. Preferences controls hosted speech and whether the destination app name may accompany it. Use the installed SkillType.app for all modes. Older running previews may own the dictation shortcut until quit.
+
+## Plans and processing
+
+Open **Plans** for Basic ₹99, Classic ₹199 or Standard ₹299 per month. The supplied build offers a local checkout preview. Select a tier and simulate success or failure without entering payment details. Existing history and the built-in sample remain accessible without a purchase. In a merchant-connected build, select a plan, authorize in the Razorpay browser widget and return to refresh. Save the recovery key in a password manager. An authorization covers up to 12 monthly charges.
+
+Offline recognition is the default. During microphone dictation, the studio previews the most recent speech. Finish runs recognition across the full recording and saves the final transcript. Cancel retains the recording for an explicit retry. The configured build also supports an optional HTTPS speech route in Preferences. See [billing and cloud setup](Billing/README.md).
+
+## First use
+
+Open the disk image and drag SkillType into Applications. Quit the earlier Stilltype prototype before opening SkillType. The upgrade keeps its application identifier, preferences, and existing draft location. The app and installer in this delivery are locally signed pilot builds.
+
+**Try it before giving microphone access.** Choose **File → Transcribe Sample**. The app transcribes an 11-second excerpt from John F. Kennedy’s inaugural address and saves a draft in History. You can edit, restore the original, copy the text, export a text file, or delete the draft.
+
+**Dictate your own message.** Choose **Record** and allow microphone access. Speak after the indicator changes to **Recording**, then choose **Finish recording**. For another app, open **Preferences**, enable SkillType in macOS Accessibility settings, and place your cursor in a text field. Press **Option–Shift–Space** to start and press again to finish. Preferences also offers **Hold to talk**, which finishes when you release the shortcut. Another shortcut is available if your preferred combination is taken. A floating indicator shows capture and processing without taking keyboard focus.
+
+**Choose how much editing to apply.** Original keeps the recognizer’s wording, with any personal phrase rules you added. Light cleanup removes isolated English filler sounds such as “um” and “uh” when English is selected. Open **Edit → Original recognition** within a transcript to compare or restore the raw result. Speech recognition itself can add punctuation or mishear words.
+
+**Save a repeated reply.** In **Phrasebook**, enter a snippet name such as “my signature” and its full text. Line breaks are supported. Dictate the entire command “insert my signature.” Type an example into **Try your rules** to preview the result. A longer sentence merely mentioning a command will remain ordinary text. Personal spellings also live in Phrasebook.
+
+**Recover or export.** History supports search. An unfinished draft with usable audio has a retry action. For a completed draft, use the export button next to Edit to save the edited text as UTF-8.
+
+## Local data
+
+Drafts are stored under `~/Library/Application Support/Stilltype/Drafts/` for compatibility with the first prototype. Successful recognition saves the transcript before removing its temporary recording. Failed recordings can remain for retry until you delete the draft. Imported source files stay where they were. Hosted mode sends the recording and writing context to the configured service. Offline mode never sends them. When inserting, it checks field identity, cursor and selection, and can read a neighboring character on either side for spacing. macOS controls microphone and Accessibility access.
+
+## Development
+
+Requirements are an Apple silicon Mac, Xcode Command Line Tools, CMake, and network access for the first build’s pinned dependencies. From this directory:
+
+```sh
+./Scripts/build.sh
+./Scripts/test.sh ./build/SkillType.app
+./Scripts/package.sh ./build/SkillType.dmg
+```
+
+The package script builds the application, runs the integration suite with network access denied during recognition, and creates a drag-to-Applications disk image. The suite uses a temporary library and synthesized speech, including a spoken snippet. It also tests the bundled human-speech sample. Set `SKILLTYPE_CACHE` to reuse a previous build cache. The upstream [whisper.cpp model and engine](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6), [GGML weights](https://huggingface.co/ggerganov/whisper.cpp), and [sample recording](https://github.com/ggml-org/whisper.cpp/blob/v1.9.6/samples/jfk.wav) are bundled. Third-party license notices ship inside the app.
+
+[Research and product decisions](RESEARCH.md) · [Commercial release handoff](RELEASE.md)

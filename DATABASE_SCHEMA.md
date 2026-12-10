@@ -1,0 +1,5 @@
+# Database schema
+
+Each draft has a UUID directory containing draft.json and optionally audio.wav. Version 1.5 opens vocabulary.sqlite in the legacy draft root. Version 1 has vocabulary(locale, phrase, value), keyed by locale and case-insensitive phrase. The first transaction imports old UserDefaults spellings into the global scope (*), sets user_version and commits. Reopening preserves edits and deletions. The original defaults remain available for rollback. Settings and snippets still use UserDefaults. Keychain holds the recovery credential. Merchant sales remain in server SQLite.
+
+Agent search previews are ephemeral and expire after five minutes. An approved local save uses the preview UUID as the draft ID, retaining cited source text. Retrying the same in-memory approval returns its existing draft. The save stages complete metadata before publishing the UUID directory. An interrupted staging directory is ignored by History. Cross-device memory and a durable multi-connector run queue remain future work.
