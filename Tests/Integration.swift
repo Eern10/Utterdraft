@@ -108,6 +108,14 @@ struct Integration {
         let changed = InsertionTarget(pid: getpid(), element: AXUIElementCreateSystemWide(), selection: target.selection)
         try expect(target.matches(target) && !target.matches(moved) && !target.matches(changed), "Changed cursor or field prevents insertion")
         var written: [String] = []
+        let firstWindow = AXUIElementCreateApplication(getpid())
+        let secondWindow = AXUIElementCreateSystemWide()
+        let range = CFRange(location:4,length:3)
+        let originalTarget = InsertionTarget(pid:getpid(), element:element, selection:range, window:firstWindow, selectedSnapshot:"old")
+        let otherWindow = InsertionTarget(pid:getpid(), element:element, selection:range, window:secondWindow, selectedSnapshot:"old")
+        let changedContent = InsertionTarget(pid:getpid(), element:element, selection:range, window:firstWindow, selectedSnapshot:"new")
+        try expect(!originalTarget.matches(otherWindow), "A different window blocks insertion even when the field identity and range appear unchanged")
+        try expect(!originalTarget.matches(changedContent), "A changed highlight blocks replacement even at the same range")
         let successful = target.apply("Hello.", language: "en", capture: { target }, neighbor: { _ in nil }) {
             written.append($0)
             return true

@@ -63,6 +63,13 @@ struct InsertionTarget {
     let pid: pid_t
     let element: AXUIElement
     let selection: CFRange
+    let window: AXUIElement?
+    let selectedSnapshot: String?
+
+    init(pid:pid_t, element:AXUIElement, selection:CFRange, window:AXUIElement? = nil, selectedSnapshot:String? = nil) {
+        self.pid=pid; self.element=element; self.selection=selection
+        self.window=window; self.selectedSnapshot=selectedSnapshot
+    }
 
     private static func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
         var result: CFTypeRef?
@@ -89,7 +96,17 @@ struct InsertionTarget {
         guard AXValueGetValue(range as! AXValue, .cfRange, &selection),
               selection.location >= 0, selection.length >= 0,
               selection.location <= Int.max - selection.length else { return nil }
-        return InsertionTarget(pid: pid, element: element, selection: selection)
+        let windowObject = attribute(kAXWindowAttribute, of: element) ?? attribute(kAXFocusedWindowAttribute, of: application)
+        guard let windowObject, CFGetTypeID(windowObject) == AXUIElementGetTypeID() else { return nil }
+        let window = windowObject as! AXUIElement
+        var selected: String?
+        if selection.length > 0 {
+            guard selection.length <= 12000,
+                  let text = attribute(kAXSelectedTextAttribute, of: element) as? String,
+                  text.utf16.count == selection.length else { return nil }
+            selected = text
+        }
+        return InsertionTarget(pid:pid, element:element, selection:selection, window:window, selectedSnapshot:selected)
     }
 
     func selectedText() -> String? {
@@ -104,8 +121,15 @@ struct InsertionTarget {
     }
 
     func matches(_ other: InsertionTarget) -> Bool {
-        other.pid == pid && CFEqual(other.element, element) &&
-            other.selection.location == selection.location && other.selection.length == selection.length
+        let sameWindow:Bool
+        switch (window,other.window) {
+        case let (left?,right?): sameWindow=CFEqual(left,right)
+        case (nil,nil): sameWindow=true
+        default: sameWindow=false
+        }
+        return sameWindow && other.pid == pid && CFEqual(other.element, element) &&
+            other.selection.location == selection.location && other.selection.length == selection.length &&
+            other.selectedSnapshot == selectedSnapshot
     }
 
     private func neighbor(at position: Int) -> Character? {
