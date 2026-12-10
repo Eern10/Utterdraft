@@ -1,0 +1,26 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+ E51000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList = E51000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = E51000000000000000000003; productRefGroup = E51000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (E51000000000000000000005);};
+ E51000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (E51000000000000000000006,E51000000000000000000007); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ E51000000000000000000003 = {isa = PBXGroup; children = (E51000000000000000000008,E51000000000000000000004); sourceTree = "<group>";};
+ E51000000000000000000004 = {isa = PBXGroup; children = (E51000000000000000000009); name = Products; sourceTree = "<group>";};
+ E51000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = E51000000000000000000010; buildPhases = (E51000000000000000000011,E51000000000000000000012,E51000000000000000000013); buildRules = (); dependencies = (); name = SkillTypePhone; productName = SkillTypePhone; productReference = E51000000000000000000009; productType = "com.apple.product-type.application";};
+ E51000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; name = Debug;};
+ E51000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-O";}; name = Release;};
+ E51000000000000000000008 = {isa = PBXGroup; children = (E51000000000000000000014); path = Sources; sourceTree = "<group>";};
+ E51000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SkillTypePhone.app; sourceTree = BUILT_PRODUCTS_DIR;};
+ E51000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (E51000000000000000000015,E51000000000000000000016); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ E51000000000000000000011 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (E51000000000000000000017); runOnlyForDeploymentPostprocessing = 0;};
+ E51000000000000000000012 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ E51000000000000000000013 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ E51000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillTypePhoneApp.swift; sourceTree = "<group>";};
+ E51000000000000000000015 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = SkillType; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record speech when you tap Record."; INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Transcribe your recording on supported devices."; INFOPLIST_KEY_UILaunchScreen_Generation = YES; MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = com.eern10.skilltype.ios; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1;}; name = Debug;};
+ E51000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = SkillType; INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record speech when you tap Record."; INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Transcribe your recording on supported devices."; INFOPLIST_KEY_UILaunchScreen_Generation = YES; MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = com.eern10.skilltype.ios; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = 1;}; name = Release;};
+ E51000000000000000000017 = {isa = PBXBuildFile; fileRef = E51000000000000000000014;};
+ };
+ rootObject = E51000000000000000000001;
+}
