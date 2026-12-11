@@ -1,7 +1,7 @@
 import Foundation
 
 enum WritingStyle: String, CaseIterable, Identifiable {
-    case original = "Original", clean = "Light cleanup"
+    case original = "Original", clean = "Light cleanup", polish = "Polish"
     var id: Self { self }
 }
 
@@ -20,7 +20,7 @@ struct WritingTools {
             return expansion
         }
         var text = raw
-        if style == .clean && language == "en" {
+        if style != .original && language == "en" {
             // Keep meaningful words such as “like”, repetitions, names, and numbers intact.
             let filler = #"(?<![\p{L}\p{N}_'’-])(?:[Uu]m+|[Uu]h+)(?![\p{L}\p{N}_'’-])"#
             let startsWithFiller = raw.range(of: "^" + filler, options: .regularExpression) != nil
@@ -30,6 +30,11 @@ struct WritingTools {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             if startsWithFiller, let first = cleaned.first { cleaned = first.uppercased() + cleaned.dropFirst() }
             if cleaned.contains(where: { $0.isLetter || $0.isNumber }) { text = cleaned }
+        }
+        if style == .polish && language == "en" {
+            // Keep line structure and wording; only normalize spacing around punctuation.
+            text = text.replacingOccurrences(of: #"(?<=\p{L})[ \t]+([,.!?])(?=\s|$)"#,
+                                             with: "$1", options: .regularExpression)
         }
         return PersonalSpelling.apply(spellings, to: text)
     }

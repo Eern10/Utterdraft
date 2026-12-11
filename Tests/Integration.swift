@@ -160,6 +160,12 @@ struct Integration {
         try expect(formatting("Uh-huh, I like the museum and UM.", "en") == "Uh-huh, I like the museum and UM.", "Cleanup preserves compounds, meaningful words and uppercase initials")
         try expect(formatting("Um, exemplo.", "pt") == "Um, exemplo.", "Non-English wording remains intact")
         try expect(WritingTools.output("Um, yes.", language: "en", style: .original, spellings: [:], snippets: [:]) == "Um, yes.", "Original mode retains all recognized words")
+        let polish = { (raw: String, language: String) in
+            WritingTools.output(raw, language: language, style: .polish, spellings: [:], snippets: [:])
+        }
+        try expect(polish("Um, check the logs , but don't open ticket SIP-480.", "en") == "Check the logs, but don't open ticket SIP-480.", "Polish keeps codes and negation")
+        try expect(polish("Bitte nicht !", "de") == "Bitte nicht !", "Polish leaves other languages alone")
+        try expect(polish("Keep v1.2 and help@example.com.", "en") == "Keep v1.2 and help@example.com.", "Polish keeps version numbers and addresses")
         let signature = "Kind regards,\nSam"
         try expect(again.saveSnippet(name: " MY   SIGNATURE ", body: signature), "Multiline snippet saved")
         again.writingStyle = .clean; again.holdToTalk = true

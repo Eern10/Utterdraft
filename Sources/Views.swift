@@ -175,11 +175,11 @@ struct StudioView: View {
                     SmallLabel(text: "Writing style")
                     Picker("Writing style", selection: $app.writingStyle) {
                         ForEach(WritingStyle.allCases) { Text($0.rawValue).tag($0) }
-                    }.labelsHidden().pickerStyle(.segmented).frame(width: 192).disabled(app.busy)
-                        .help("Light cleanup removes English filler sounds such as um and uh. The editor preserves the original.")
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 265).disabled(app.busy)
+                        .help("Light removes English filler sounds. Polish also normalizes punctuation spacing without rewriting. Restore the original in the editor.")
                 }
-                if app.writingStyle == .clean && app.language != "en" {
-                    Text("Light cleanup uses English. Other language settings keep the recognized wording.").font(.caption).foregroundStyle(Color.muted)
+                if app.writingStyle != .original && app.language != "en" {
+                    Text("Cleanup uses English. Other language settings keep the recognized wording.").font(.caption).foregroundStyle(Color.muted)
                 }
                 Divider()
                 HStack { SmallLabel(text: "Transcript"); Spacer()

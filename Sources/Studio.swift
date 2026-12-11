@@ -429,7 +429,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                 completed.original = text
                 let command = WritingTools.snippetName(text)
                 let snippet = command.hasPrefix("insert ") ? expansions[String(command.dropFirst(7))] : nil
-                completed.text = commandCapture || warning != nil ? text : snippet ?? WritingTools.output(formatted, language: draft.language, style: style, spellings: rules, snippets: [:])
+                completed.text = commandCapture || warning != nil ? text : snippet ?? WritingTools.output(style == .polish ? text : formatted, language: draft.language, style: style, spellings: rules, snippets: [:])
                 completed.wasAutoEdited = !commandCapture && completed.text != text
                 completed.duration = duration; completed.problem = nil
                 try put(completed)

@@ -169,12 +169,12 @@ struct StyleProfiles: View {
                 Picker("Writing context",selection:$selection) {
                     ForEach(WritingProfile.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
-                WritingBanner(title:"Make it sound like you",detail:"Choose Original or Light cleanup for common Mac apps.",icon:"textformat")
+                WritingBanner(title:"Make it sound like you",detail:"Choose Original, Light cleanup, or Polish for common Mac apps.",icon:"textformat")
                 Button("Start personalization") { wizard = true }.buttonStyle(ActionStyle(primary:true))
                 profilePicker
                 Text("The profile is picked when the shortcut starts. Browsers and unrecognized apps use Other. No window text is read for styles.")
                     .font(.callout).foregroundStyle(Color.muted)
-                if !app.billing.allows(.classic) { Text("Light cleanup requires Classic.").font(.caption).foregroundStyle(Color.muted) }
+                if !app.billing.allows(.classic) { Text("Light cleanup and Polish require Classic.").font(.caption).foregroundStyle(Color.muted) }
             }
         }.sheet(isPresented:$wizard) {
             VStack(alignment:.leading,spacing:18) {
@@ -193,8 +193,7 @@ struct StyleProfiles: View {
             app.setStyle(WritingStyle(rawValue:$0),for:selection)
         })) {
             Text("Use Studio default").tag("")
-            Text("Original").tag(WritingStyle.original.rawValue)
-            Text("Light cleanup").tag(WritingStyle.clean.rawValue)
+            ForEach(WritingStyle.allCases) { Text($0.rawValue).tag($0.rawValue) }
         }
     }
 }
