@@ -65,6 +65,7 @@ struct StudioView: View {
                     }
                 }.padding(.bottom, 20)
                 switch app.page {
+                case .home: SkillTypeHome(app: app) { showTour = true }
                 case .notetaker: LocalNotetaker(app: app)
                 case .insights: UsageInsights(drafts: app.drafts)
                 case .aiEdit: EditWorkspace(app:app)
@@ -113,7 +114,7 @@ struct StudioView: View {
             ForEach(Page.allCases, id: \.self) { page in
                 Button { app.page = page } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: page == .studio ? "waveform" : page == .notetaker ? "note.text" : page == .insights ? "chart.bar.xaxis" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : page == .snippets ? "scissors" : page == .style ? "textformat" : page == .transforms ? "wand.and.stars" : page == .scratchpad ? "square.and.pencil" : "slider.horizontal.3")
+                        Image(systemName: page == .home ? "square.grid.2x2" : page == .studio ? "waveform" : page == .notetaker ? "note.text" : page == .insights ? "chart.bar.xaxis" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : page == .snippets ? "scissors" : page == .style ? "textformat" : page == .transforms ? "wand.and.stars" : page == .scratchpad ? "square.and.pencil" : "slider.horizontal.3")
                             .font(.system(size: 14, weight: .medium)).frame(width: 18)
                         Text(page.rawValue).font(.system(size: 13, weight: app.page == page ? .semibold : .regular))
                         Spacer()

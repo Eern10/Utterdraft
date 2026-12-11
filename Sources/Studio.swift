@@ -5,13 +5,13 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Page: String, CaseIterable { case studio = "Studio", notetaker = "Notetaker", insights = "Insights", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Dictionary", snippets = "Snippets", style = "Style", transforms = "Transforms", scratchpad = "Scratchpad", settings = "Preferences", plans = "Plans" }
+enum Page: String, CaseIterable { case home = "Home", studio = "Studio", notetaker = "Notetaker", insights = "Insights", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Dictionary", snippets = "Snippets", style = "Style", transforms = "Transforms", scratchpad = "Scratchpad", settings = "Preferences", plans = "Plans" }
 enum Phase { case idle, permission, recording, recognizing }
 struct Notice: Identifiable { let id = UUID(); let text: String }
 
 @MainActor
 final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
-    @Published var page = Page.studio
+    @Published var page = Page.home
     @Published private(set) var phase = Phase.idle
     @Published private(set) var drafts: [Draft] = []
     @Published var selected: UUID?
