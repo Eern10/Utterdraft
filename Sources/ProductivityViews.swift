@@ -59,7 +59,7 @@ struct EditWorkspace: View {
 struct CommandWorkspace: View {
     @ObservedObject var app: Studio
     @StateObject private var calendar = CalendarSource()
-    @State private var calendarID = ""
+    @AppStorage("skilltype.workspaceCalendarID") private var calendarID = ""
     @State private var file: URL?
     @State private var plan: CommandPlan?
     @State private var status = ""

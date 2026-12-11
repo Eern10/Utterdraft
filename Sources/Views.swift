@@ -77,7 +77,7 @@ struct StudioView: View {
                 case .style: StyleProfiles(app: app)
                 case .transforms: TransformsScreen(app: app)
                 case .scratchpad: LocalNotetaker(app: app, scratch: true)
-                case .settings: preferences
+                case .settings: WorkspaceSettings(app: app) { preferences }
                 case .plans: Plans(billing:app.billing)
                 }
             }.padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 22)
