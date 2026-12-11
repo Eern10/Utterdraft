@@ -213,6 +213,10 @@ struct TransformsScreen: View {
     @State private var prefix = ""
     @State private var suffix = ""
     @State private var adding = false
+    @State private var promptTask: Task<Void, Never>?
+    @State private var promptError: String?
+    @State private var promptRunning = false
+    @State private var promptRequest: UUID?
     private var customs: [LocalTransform] { (try? JSONDecoder().decode([LocalTransform].self,from:encoded)) ?? [] }
 
     var body: some View {
@@ -228,32 +232,43 @@ struct TransformsScreen: View {
                         .buttonStyle(ActionStyle())
                 }
                 TextEditor(text:$input).frame(height:95).border(Color.rule).accessibilityLabel("Transform input")
-                    .onChange(of:input) { preview = "" }
+                    .onChange(of:input) { clearPrompt(); preview = "" }
                 HStack {
-                    Button("Polish") { preview = WritingTools.output(input,language:app.language,style:.clean,spellings:app.spellings,snippets:[:]) }
-                        .buttonStyle(ActionStyle()).disabled(input.isEmpty)
+                    Button("Polish") {
+                        clearPrompt()
+                        preview = WritingTools.output(input,language:app.language == "auto" ? "en" : app.language,
+                                                      style:.polish,spellings:app.spellings,snippets:[:])
+                    }.buttonStyle(ActionStyle()).disabled(input.isEmpty)
+                    Button("Prompt Engineer") { engineerPrompt() }
+                        .buttonStyle(ActionStyle()).disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || promptRunning)
+                    if promptRunning {
+                        ProgressView().controlSize(.small).accessibilityLabel("Drafting prompt")
+                        Button("Cancel") { clearPrompt() }.buttonStyle(.link)
+                    }
                     Button("Format as bullets") {
+                        clearPrompt()
                         preview = input.split(whereSeparator:\.isNewline).map { "• " + $0.trimmingCharacters(in:.whitespaces) }.joined(separator:"\n")
                     }.buttonStyle(ActionStyle()).disabled(input.isEmpty)
                 }
                 SmallLabel(text:"My transforms")
                 ForEach(customs) { transform in
                     HStack {
-                        Button(transform.name) { preview = transform.prefix + input + transform.suffix }.disabled(input.isEmpty)
+                        Button(transform.name) { clearPrompt(); preview = transform.prefix + input + transform.suffix }.disabled(input.isEmpty)
                         Spacer()
                         Button("Remove") { store(customs.filter { $0.id != transform.id }); preview = "" }.buttonStyle(.link)
                     }.padding(8).background(Color.rail,in:RoundedRectangle(cornerRadius:8))
                 }
+                if let promptError { Text(promptError).font(.callout).foregroundStyle(Color.ember) }
                 if !preview.isEmpty {
                     SmallLabel(text:"Preview")
                     Text(preview).textSelection(.enabled).padding(10).frame(maxWidth:.infinity,alignment:.leading)
                         .background(Color.pale,in:RoundedRectangle(cornerRadius:8))
                     Button("Copy preview") { app.copy(preview) }.buttonStyle(ActionStyle())
                 }
-                Text("Local transforms never overwrite a transcript or send it anywhere. AI changes are previewed in AI Edit.")
+                Text("Transforms don’t overwrite your transcript. Prompt Engineer uses Apple Intelligence on this Mac when available and previews a prompt without executing it.")
                     .font(.caption).foregroundStyle(Color.muted)
             }.padding(.bottom,10)
-        }.sheet(isPresented:$adding) {
+        }.onDisappear { clearPrompt() }.sheet(isPresented:$adding) {
             VStack(alignment:.leading,spacing:13) {
                 Text("Create local transform").font(.title2.bold())
                 Text("Add text before or after a draft.").font(.callout)
@@ -270,6 +285,31 @@ struct TransformsScreen: View {
                 }
             }.padding(24).frame(width:440).textFieldStyle(.roundedBorder)
         }
+    }
+    private func engineerPrompt() {
+        clearPrompt()
+        let source = input
+        let request = UUID()
+        promptRequest = request
+        promptRunning = true
+        preview = ""
+        promptTask = Task { @MainActor in
+            defer {
+                if promptRequest == request { promptRunning = false; promptTask = nil; promptRequest = nil }
+            }
+            do {
+                let draft = try await DeviceWriter.generate(
+                    "Turn the supplied rough request into a reusable prompt in the same language. Preserve its goal, named tools, technical facts and constraints. State the task, requirements and expected output only when supported. Do not answer or execute the request, add requirements or invent details.",
+                    input: source)
+                if !Task.isCancelled && promptRequest == request && input == source { preview = draft }
+            } catch {
+                if !Task.isCancelled && promptRequest == request { promptError = error.localizedDescription }
+            }
+        }
+    }
+    private func clearPrompt() {
+        promptTask?.cancel(); promptTask = nil; promptRequest = nil
+        promptRunning = false; promptError = nil
     }
     private func store(_ value:[LocalTransform]) { if let data = try? JSONEncoder().encode(value) { encoded = data } }
 }

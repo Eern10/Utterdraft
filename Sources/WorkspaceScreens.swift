@@ -183,6 +183,12 @@ struct LocalNotetaker: View {
                         }
                         HStack {
                             Button("Edit") { edit(note) }.buttonStyle(ActionStyle())
+                            if !scratch {
+                                Button("Summarize in AI Edit") {
+                                    app.editSource = note.body
+                                    app.page = .aiEdit
+                                }.buttonStyle(.link)
+                            }
                             Button("Copy") { NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(note.body, forType: .string)
                             }.buttonStyle(ActionStyle())
