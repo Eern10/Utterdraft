@@ -1,0 +1,9 @@
+# Read-only Slack pilot
+
+Off by default. No production rollout. Keep the gateway private except the registered HTTPS OAuth callback; restrict access to a test account. No message bodies, emails, or tokens are returned to the Mac. The test reads at most one message from the configured public test channel and returns only access success and whether it was empty.
+
+1. Create a Slack app in a dedicated test workspace. Give its bot the sole scope `channels:history` and add it to the test channel. This Slack bot scope can read public channels it is added to, so do not add it anywhere else. The SkillType backend pins one workspace and one channel.
+2. Set `BILLING_MODE=test`, `SLACK_PILOT_ENABLED=1`, `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_REDIRECT_URI`, `SLACK_PILOT_TEAM`, `SLACK_PILOT_CHANNEL`, and `SLACK_PILOT_OWNER_SHA256` in the test gateway's private environment. The owner value is the SHA-256 hex fingerprint of a test SkillType recovery key, not the key itself. Store credentials in a secret manager; never commit or paste them into chat. OAuth redirect must be the registered HTTPS URL ending in `/v1/connectors/slack/callback`. Use a single gateway instance and don't log callback query strings.
+3. Configure the test Mac build to use that gateway and its test SkillType account. In Settings → Connectors, connect Slack in the browser, return to the app, then click Test Slack access. Disconnect clears the memory-only token; remove the app from Slack to revoke the workspace's installation. The OAuth connection is deliberately lost on gateway restart. No live workspace access was exercised by automated tests.
+
+References: [OAuth installation](https://docs.slack.dev/authentication/installing-with-oauth/), [conversations.history](https://docs.slack.dev/reference/methods/conversations.history/).

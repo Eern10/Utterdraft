@@ -62,7 +62,8 @@ struct WorkspaceSettings<SystemPane: View>: View {
                             Button("Open Transforms") { app.page = .transforms }.buttonStyle(ActionStyle())
                         } else if section == .connectors {
                             calendarSetup
-                            ForEach(["Slack", "Outlook", "Gmail", "Notion", "Fireflies"], id: \.self) { name in
+                            SlackPilotCard(app: app)
+                            ForEach(["Outlook", "Gmail", "Notion", "Fireflies"], id: \.self) { name in
                                 item(name, "Not available in this build.")
                             }
                         } else if section == .mcp {
