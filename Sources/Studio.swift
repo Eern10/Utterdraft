@@ -66,6 +66,12 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     @Published var writingStyle: WritingStyle {
         didSet { defaults.set(writingStyle.rawValue, forKey: "writingStyle") }
     }
+    @Published var showRecordingBar: Bool {
+        didSet {
+            defaults.set(showRecordingBar, forKey: "recordingBar.enabled")
+            reportActivity?(phase)
+        }
+    }
     @Published var holdToTalk: Bool { didSet { defaults.set(holdToTalk, forKey: "holdToTalk") } }
     @Published private(set) var snippets: [String: String] {
         didSet { defaults.set(snippets, forKey: "snippets") }
@@ -164,6 +170,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         self.defaults = defaults
         self.writingStyle = WritingStyle(rawValue: defaults.string(forKey: "writingStyle") ?? "") ?? .original
         self.profileStyles = defaults.dictionary(forKey:"writingProfiles.v1") as? [String:String] ?? [:]
+        self.showRecordingBar = defaults.object(forKey: "recordingBar.enabled") as? Bool ?? true
         self.holdToTalk = defaults.bool(forKey: "holdToTalk")
         self.snippets = defaults.dictionary(forKey: "snippets") as? [String: String] ?? [:]
         self.legacySpellings = defaults.dictionary(forKey: "spellings") as? [String: String] ?? [:]

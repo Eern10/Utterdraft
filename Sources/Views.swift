@@ -300,6 +300,7 @@ struct StudioView: View {
                 }
                 Divider()
                 SmallLabel(text: "Dictation")
+                Toggle("Show floating recording bar", isOn: $app.showRecordingBar).toggleStyle(.switch)
                 Picker("Global shortcut", selection: $app.shortcut) { ForEach(Shortcut.allCases) { Text($0.rawValue).tag($0) } }.frame(maxWidth: 340).disabled(app.busy)
                 Picker("Shortcut behavior", selection: $app.holdToTalk) {
                     Text("Press to toggle").tag(false)
@@ -379,10 +380,22 @@ struct RecordingIndicator: View {
     @ObservedObject var app: Studio
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: app.phase == .recording ? "mic.fill" : "waveform").foregroundStyle(Color.pale)
-            Text(app.phase == .recording ? "Recording" : "Transcribing").fontWeight(.semibold)
-            Spacer()
-            Text(clockText(app.elapsed)).monospacedDigit()
+            if app.phase == .idle {
+                Button {
+                    app.page = .studio
+                    app.toggle()
+                } label: {
+                    Label("Start", systemImage: "mic.fill")
+                        .fontWeight(.semibold).padding(.vertical, 5)
+                }.buttonStyle(.plain).accessibilityLabel("Start recording from the floating bar")
+                Spacer()
+                Text(app.shortcut.rawValue).font(.caption).opacity(0.8)
+            } else {
+                Image(systemName: app.phase == .recording ? "mic.fill" : "waveform").foregroundStyle(Color.pale)
+                Text(app.phase == .recording ? "Recording" : "Transcribing").fontWeight(.semibold)
+                Spacer()
+                Text(clockText(app.elapsed)).monospacedDigit()
+            }
         }
         .font(.system(size: 13)).foregroundStyle(Color.white)
         .padding(.horizontal, 17).frame(width: 210, height: 40)

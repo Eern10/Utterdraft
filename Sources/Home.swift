@@ -25,7 +25,12 @@ struct SkillTypeHome: View {
                         Text("Dictate with " + app.shortcut.rawValue + ", or open Studio to record.")
                             .font(.callout).foregroundStyle(Color.white.opacity(0.86))
                         HStack {
-                            Button("Open Studio") { app.page = .studio }.buttonStyle(ActionStyle(primary: true))
+                            Button {
+                                app.page = .studio
+                                app.toggle()
+                            } label: { Label("Start", systemImage: "mic") }
+                                .buttonStyle(ActionStyle(primary: true)).disabled(app.busy)
+                            Button("Open Studio") { app.page = .studio }.buttonStyle(ActionStyle())
                             Button("Quick start", action: quickStart).buttonStyle(ActionStyle())
                         }.padding(.top, 4)
                     }

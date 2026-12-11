@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var indicator: NSPanel!
     private var item: NSStatusItem!
@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         studio = Studio(root: base.appendingPathComponent("Stilltype/Drafts", isDirectory: true), engine: engine)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 888, height: 592),
                           styleMask: [.titled,.closable,.resizable,.miniaturizable], backing: .buffered, defer: false)
+        window.delegate = self
         window.title = "SkillType"
         window.isReleasedWhenClosed = false
         window.backgroundColor = NSColor(Color.paper)
@@ -53,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func showStudio() {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        positionRecordingBar()
     }
 
     @objc private func toggleRecording() { studio.toggle() }
@@ -108,11 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .permission: (symbol,title) = ("mic"," Awaiting access")
         case .idle: (symbol,title) = ("waveform","")
         }
-        if studio.external && (phase == .recording || phase == .recognizing), let screen = NSScreen.main {
-            let area = screen.visibleFrame
-            indicator.setFrameOrigin(NSPoint(x: area.midX - indicator.frame.width / 2, y: area.minY + 18))
-            indicator.orderFrontRegardless()
-        } else { indicator.orderOut(nil) }
+        positionRecordingBar()
         item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "SkillType")
         item.button?.title = title
         item.button?.toolTip = title.isEmpty ? "SkillType · Ready" : "SkillType ·" + title
@@ -121,8 +119,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if quitAfterSave && phase == .idle { NSApp.reply(toApplicationShouldTerminate: true) }
     }
 
+    private func positionRecordingBar() {
+        guard let studio, let indicator, let window else { return }
+        let phase = studio.phase
+        let activeWindow = NSApp.isActive && window.isKeyWindow && window.isVisible && window.attachedSheet == nil
+        let recording = phase == .recording || phase == .recognizing
+        guard studio.showRecordingBar, (recording || (phase == .idle && activeWindow)),
+              let screen = (studio.external && recording ? NSScreen.main : window.screen) ?? NSScreen.main
+        else { indicator.orderOut(nil); return }
+        let area = screen.visibleFrame
+        indicator.ignoresMouseEvents = phase != .idle
+        indicator.setFrameOrigin(NSPoint(x: area.midX - indicator.frame.width / 2, y: area.minY + 18))
+        indicator.orderFrontRegardless()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { positionRecordingBar() }
+    func windowDidResignKey(_ notification: Notification) {
+        if studio.phase == .idle { indicator.orderOut(nil) }
+    }
+    func windowDidMove(_ notification: Notification) { positionRecordingBar() }
+    func windowWillClose(_ notification: Notification) {
+        if studio.phase == .idle { indicator.orderOut(nil) }
+    }
+    func applicationDidResignActive(_ notification: Notification) {
+        if studio?.phase == .idle { indicator?.orderOut(nil) }
+    }
     func applicationDidBecomeActive(_ notification: Notification) {
         if let studio, !studio.busy, !studio.shortcutOK || !studio.editShortcutOK { studio.bindShortcut() }
+        positionRecordingBar()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
