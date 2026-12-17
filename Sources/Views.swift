@@ -324,6 +324,9 @@ struct StudioView: View {
                 SmallLabel(text: "Dictation")
                 Toggle("Show floating recording bar", isOn: $app.showRecordingBar).toggleStyle(.switch)
                 Picker("Global shortcut", selection: $app.shortcut) { ForEach(Shortcut.allCases) { Text($0.rawValue).tag($0) } }.frame(maxWidth: 340).disabled(app.busy)
+                Toggle("Background noise reduction (offline)", isOn: $app.reduceNoise)
+                Text("Reduces steady noise such as fans before local transcription. Clear audio is left alone when possible.")
+                    .font(.callout).foregroundStyle(Color.muted)
                 Picker("Shortcut behavior", selection: $app.holdToTalk) {
                     Text("Press to toggle").tag(false)
                     Text("Hold to talk").tag(true)

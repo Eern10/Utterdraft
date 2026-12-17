@@ -104,6 +104,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         }
     }
 
+    @Published var reduceNoise: Bool { didSet { defaults.set(reduceNoise, forKey: "skilltype.noiseReduction.v1") } }
     @Published var useCloud: Bool { didSet { defaults.set(useCloud,forKey:"cloudRoute") } }
     @Published var tone: String { didSet { defaults.set(tone,forKey:"cloudTone") } }
     private var destination = ""
@@ -175,6 +176,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         billing = BillingStore(config: billingConfig,defaults:defaults)
         self.engine = engine
         self.defaults = defaults
+        self.reduceNoise = defaults.object(forKey: "skilltype.noiseReduction.v1") as? Bool ?? true
         self.appearance = SkillTypeAppearance(rawValue: defaults.string(forKey: SkillTypeAppearance.preferenceKey) ?? "") ?? .system
         self.writingStyle = WritingStyle(rawValue: defaults.string(forKey: "writingStyle") ?? "") ?? .original
         self.profileStyles = defaults.dictionary(forKey:"writingProfiles.v1") as? [String:String] ?? [:]
@@ -420,6 +422,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         current = draft.id; selected = draft.id; message = nil
         setPhase(.recognizing)
         let live = liveSpeech
+        let reduceNoise = self.reduceNoise
         livePreview = ""
         Task {
             do {
@@ -435,7 +438,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                         let result = try await route.transcribe(url,language:draft.language)
                         return (result.raw,result.formatted,duration,result.warning)
                     }
-                    let (raw, duration) = try engine.transcribe(url,language:draft.language)
+                    let (raw, duration) = try engine.transcribe(url,language:draft.language, reduceNoise: reduceNoise)
                     return (raw,raw,duration,nil as String?)
                 }.value
                 guard cancelledFinal != draft.id else { throw CancellationError() }
