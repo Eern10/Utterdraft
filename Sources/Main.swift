@@ -16,7 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let engine = LocalEngine(executable: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/whisper-cli"),
                                  model: resources.appendingPathComponent("ggml-base-q5_1.bin"))
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        studio = Studio(root: base.appendingPathComponent("Stilltype/Drafts", isDirectory: true), engine: engine)
+        let qualityModel = base.appendingPathComponent("SkillType/Models/ggml-large-v3-turbo-q5_0.bin")
+        studio = Studio(root: base.appendingPathComponent("Stilltype/Drafts", isDirectory: true),
+                        engine: engine, qualityModel: qualityModel)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 888, height: 592),
                           styleMask: [.titled,.closable,.resizable,.miniaturizable], backing: .buffered, defer: false)
         window.delegate = self

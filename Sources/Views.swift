@@ -152,7 +152,7 @@ struct StudioView: View {
             }.buttonStyle(.plain).padding(.bottom, 14)
             Rectangle().fill(Color.rule).frame(height: 1).padding(.bottom, 14)
             Label("On-device engine", systemImage: "cpu").font(.system(size: 12, weight: .semibold))
-            Text("Whisper · Base").font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.muted).padding(.leading, 21).padding(.top, 4)
+            Text(app.offlineSpeechLabel).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.muted).padding(.leading, 21).padding(.top, 4)
         }.padding(.horizontal, 13).padding(.vertical, 23).frame(maxHeight: .infinity).background(Color.rail)
     }
 
@@ -324,6 +324,12 @@ struct StudioView: View {
                 SmallLabel(text: "Dictation")
                 Toggle("Show floating recording bar", isOn: $app.showRecordingBar).toggleStyle(.switch)
                 Picker("Global shortcut", selection: $app.shortcut) { ForEach(Shortcut.allCases) { Text($0.rawValue).tag($0) } }.frame(maxWidth: 340).disabled(app.busy)
+                Toggle("Higher accuracy model (Whisper Turbo)", isOn: $app.preferQualitySpeech)
+                    .disabled(!app.qualitySpeechAvailable || app.busy)
+                Text(app.qualitySpeechAvailable ?
+                     "Whisper Turbo runs on this Mac. It can take longer; if it can’t finish, SkillType retries with Base." :
+                     "Whisper Turbo is optional and isn’t installed on this Mac.")
+                    .font(.callout).foregroundStyle(Color.muted)
                 Toggle("Background noise reduction (offline)", isOn: $app.reduceNoise)
                 Text("Reduces steady noise such as fans before local transcription. Clear audio is left alone when possible.")
                     .font(.callout).foregroundStyle(Color.muted)

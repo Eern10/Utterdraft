@@ -104,6 +104,16 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         }
     }
 
+    @Published var preferQualitySpeech: Bool {
+        didSet { defaults.set(preferQualitySpeech, forKey: "skilltype.qualitySpeech.v1") }
+    }
+    private let qualityModel: URL?
+    var qualitySpeechAvailable: Bool {
+        guard let qualityModel else { return false }
+        return FileManager.default.isReadableFile(atPath: qualityModel.path)
+    }
+    var offlineSpeechLabel: String { preferQualitySpeech && qualitySpeechAvailable ? "Whisper · Turbo" : "Whisper · Base" }
+
     @Published var reduceNoise: Bool { didSet { defaults.set(reduceNoise, forKey: "skilltype.noiseReduction.v1") } }
     @Published var useCloud: Bool { didSet { defaults.set(useCloud,forKey:"cloudRoute") } }
     @Published var tone: String { didSet { defaults.set(tone,forKey:"cloudTone") } }
@@ -170,12 +180,14 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     var draft: Draft? { drafts.first { $0.id == selected } }
     var busy: Bool { phase != .idle }
 
-    init(root: URL, engine: LocalEngine, defaults: UserDefaults = .standard, billingConfig: BillingConfig = .bundled()) {
+    init(root: URL, engine: LocalEngine, defaults: UserDefaults = .standard, billingConfig: BillingConfig = .bundled(), qualityModel: URL? = nil) {
         shareAppContext = defaults.bool(forKey:"shareAppContext")
         useCloud = defaults.bool(forKey:"cloudRoute"); tone = defaults.string(forKey:"cloudTone") ?? "Neutral"
         billing = BillingStore(config: billingConfig,defaults:defaults)
         self.engine = engine
         self.defaults = defaults
+        self.qualityModel = qualityModel
+        self.preferQualitySpeech = defaults.bool(forKey: "skilltype.qualitySpeech.v1")
         self.reduceNoise = defaults.object(forKey: "skilltype.noiseReduction.v1") as? Bool ?? true
         self.appearance = SkillTypeAppearance(rawValue: defaults.string(forKey: SkillTypeAppearance.preferenceKey) ?? "") ?? .system
         self.writingStyle = WritingStyle(rawValue: defaults.string(forKey: "writingStyle") ?? "") ?? .original
@@ -423,6 +435,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         setPhase(.recognizing)
         let live = liveSpeech
         let reduceNoise = self.reduceNoise
+        let qualityEngine = preferQualitySpeech && qualitySpeechAvailable ? qualityModel.map { LocalEngine(executable: engine.executable, model: $0) } : nil
         livePreview = ""
         Task {
             do {
@@ -437,6 +450,10 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                         let duration = try engine.inspect(url)
                         let result = try await route.transcribe(url,language:draft.language)
                         return (result.raw,result.formatted,duration,result.warning)
+                    }
+                    if let qualityEngine,
+                       let (raw, duration) = try? qualityEngine.transcribe(url, language: draft.language, reduceNoise: reduceNoise) {
+                        return (raw, raw, duration, nil as String?)
                     }
                     let (raw, duration) = try engine.transcribe(url,language:draft.language, reduceNoise: reduceNoise)
                     return (raw,raw,duration,nil as String?)
