@@ -39,7 +39,7 @@ struct SkillTypeHome: View {
                         .foregroundStyle(Color.white.opacity(0.55)).accessibilityHidden(true)
                 }
                 .padding(24).foregroundStyle(.white)
-                .background(LinearGradient(colors: [.ink, Color(red: 0.12, green: 0.36, blue: 0.31)], startPoint: .leading, endPoint: .trailing),
+                .background(LinearGradient(colors: [.bannerBase, Color(red: 0.12, green: 0.36, blue: 0.31)], startPoint: .leading, endPoint: .trailing),
                             in: RoundedRectangle(cornerRadius: 18))
 
                 HStack(spacing: 12) {

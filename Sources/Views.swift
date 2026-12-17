@@ -3,14 +3,36 @@ import AppKit
 import ApplicationServices
 import AVFoundation
 
+enum SkillTypeAppearance: String, CaseIterable, Identifiable {
+    case light = "Light", dark = "Dark", system = "System"
+    static let preferenceKey = "skilltype.appearance.v1"
+    var id: Self { self }
+    var appKit: NSAppearance? {
+        switch self {
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        case .system: return nil
+        }
+    }
+}
+
 extension Color {
-    static let paper = Color(red: 0.974, green: 0.969, blue: 0.948)
-    static let rail = Color(red: 0.937, green: 0.933, blue: 0.906)
-    static let ink = Color(red: 0.115, green: 0.157, blue: 0.147)
-    static let muted = Color(red: 0.32, green: 0.365, blue: 0.334)
-    static let rule = Color(red: 0.81, green: 0.821, blue: 0.775)
+    static func adaptive(_ light: (Double, Double, Double), _ dark: (Double, Double, Double)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
+        })
+    }
+    static let paper = adaptive((0.974, 0.969, 0.948), (0.086, 0.116, 0.103))
+    static let rail = adaptive((0.937, 0.933, 0.906), (0.137, 0.172, 0.156))
+    static let ink = adaptive((0.115, 0.157, 0.147), (0.925, 0.953, 0.929))
+    static let muted = adaptive((0.32, 0.365, 0.334), (0.66, 0.73, 0.68))
+    static let rule = adaptive((0.81, 0.821, 0.775), (0.277, 0.337, 0.301))
     static let ember = Color(red: 0.66, green: 0.255, blue: 0.16)
-    static let pale = Color(red: 0.91, green: 0.93, blue: 0.865)
+    static let warningInk = adaptive((0.66, 0.255, 0.16), (1, 0.65, 0.51))
+    static let pale = adaptive((0.91, 0.93, 0.865), (0.23, 0.31, 0.25))
+    static let bannerBase = Color(red: 0.115, green: 0.157, blue: 0.147)
+    static let raised = adaptive((1, 1, 1), (0.17, 0.21, 0.19))
 }
 func clockText(_ seconds: Double) -> String { String(format: "%02d:%02d", Int(max(0,seconds))/60, Int(max(0,seconds))%60) }
 
@@ -83,7 +105,7 @@ struct StudioView: View {
             }.padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 22)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Color.paper).foregroundStyle(Color.ink).preferredColorScheme(.light)
+        .background(Color.paper).foregroundStyle(Color.ink)
         .tint(Color.ember).frame(minWidth: 784, minHeight: 552)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await app.billing.refresh(automatic:true) }
@@ -361,7 +383,7 @@ struct Editor: View {
         VStack(alignment: .leading, spacing: 15) {
             Text("Edit transcript").font(.system(size: 27, design: .serif))
             TextEditor(text: $value).font(.system(size: 16)).scrollContentBackground(.hidden)
-                .padding(9).background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                .padding(9).background(Color.raised, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.rule)).accessibilityLabel("Transcript")
             DisclosureGroup("Original recognition", isExpanded: $showOriginal) {
                 ScrollView { Text(draft.original ?? "").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 90)
@@ -372,7 +394,7 @@ struct Editor: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save changes") { if app.edit(draft, text: value) { dismiss() } }.keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 540, height: 370).background(Color.paper).preferredColorScheme(.light)
+        }.padding(22).frame(width: 540, height: 370).background(Color.paper)
     }
 }
 
@@ -399,6 +421,6 @@ struct RecordingIndicator: View {
         }
         .font(.system(size: 13)).foregroundStyle(Color.white)
         .padding(.horizontal, 17).frame(width: 210, height: 40)
-        .background(Color.ink, in: Capsule())
+        .background(Color.bannerBase, in: Capsule())
     }
 }

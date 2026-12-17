@@ -158,6 +158,13 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     private var target: InsertionTarget?
     private(set) var external = false
     var showWindow: (() -> Void)?
+    @Published var appearance: SkillTypeAppearance {
+        didSet {
+            defaults.set(appearance.rawValue, forKey: SkillTypeAppearance.preferenceKey)
+            applyAppearance?(appearance)
+        }
+    }
+    var applyAppearance: ((SkillTypeAppearance) -> Void)?
     var reportActivity: ((Phase) -> Void)?
     var draft: Draft? { drafts.first { $0.id == selected } }
     var busy: Bool { phase != .idle }
@@ -168,6 +175,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         billing = BillingStore(config: billingConfig,defaults:defaults)
         self.engine = engine
         self.defaults = defaults
+        self.appearance = SkillTypeAppearance(rawValue: defaults.string(forKey: SkillTypeAppearance.preferenceKey) ?? "") ?? .system
         self.writingStyle = WritingStyle(rawValue: defaults.string(forKey: "writingStyle") ?? "") ?? .original
         self.profileStyles = defaults.dictionary(forKey:"writingProfiles.v1") as? [String:String] ?? [:]
         self.showRecordingBar = defaults.object(forKey: "recordingBar.enabled") as? Bool ?? true

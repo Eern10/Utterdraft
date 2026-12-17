@@ -22,8 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         window.title = "SkillType"
         window.isReleasedWhenClosed = false
-        window.backgroundColor = NSColor(Color.paper)
-        window.appearance = NSAppearance(named: .aqua)
+        studio.applyAppearance = { NSApp.appearance = $0.appKit }
+        NSApp.appearance = studio.appearance.appKit
+        window.backgroundColor = .windowBackgroundColor
         window.contentViewController = NSHostingController(rootView: StudioView(app: studio))
         window.minSize = NSSize(width: 790, height: 586)
         window.center()

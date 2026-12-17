@@ -50,6 +50,10 @@ struct WorkspaceSettings<SystemPane: View>: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(section.rawValue).font(.system(size: 23, weight: .medium, design: .serif))
                         if section == .general {
+                            item("Appearance", "Choose a theme or follow your Mac’s appearance.")
+                            Picker("Appearance", selection: $app.appearance) {
+                                ForEach(SkillTypeAppearance.allCases) { theme in Text(theme.rawValue).tag(theme) }
+                            }.pickerStyle(.segmented).frame(maxWidth: 340)
                             item("Your workspace", "Open SkillType Home or adjust recording and permissions.")
                             Button("Open Home") { app.page = .home }.buttonStyle(ActionStyle())
                             Button("Recording and permissions") { section = .system }.buttonStyle(ActionStyle())

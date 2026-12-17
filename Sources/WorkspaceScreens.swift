@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-private let workspaceTeal = Color(red: 0.10, green: 0.37, blue: 0.37)
-private let workspaceLilac = Color(red: 0.91, green: 0.88, blue: 0.97)
+private let workspaceTeal = Color.adaptive((0.10, 0.37, 0.37), (0.51, 0.78, 0.72))
+private let workspaceLilac = Color.adaptive((0.91, 0.88, 0.97), (0.27, 0.23, 0.36))
 
 private enum UseCase: String, CaseIterable, Identifiable {
     case ai = "Chat with AI", note = "Take a note", message = "Write a message", email = "Draft an email"
@@ -73,7 +73,7 @@ struct WorkspaceTour: View {
                     .font(.callout).foregroundStyle(Color.muted)
             }.padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 18))
+            .background(Color.raised, in: RoundedRectangle(cornerRadius: 18))
             .padding(5)
             .background(LinearGradient(colors: [workspaceLilac, .pale, .rail],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
@@ -142,7 +142,7 @@ struct LocalNotetaker: View {
                 }
                 Spacer(minLength: 0)
             }
-            if let problem { Text(problem).font(.callout).foregroundStyle(Color.ember) }
+            if let problem { Text(problem).font(.callout).foregroundStyle(Color.warningInk) }
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 10) {
                     TextField("Search local notes", text: $query).textFieldStyle(.roundedBorder)
@@ -249,7 +249,7 @@ struct LocalNotetaker: View {
                 TextEditor(text: $draftBody).padding(6)
                     .accessibilityLabel("Note text")
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.rule))
-                if let problem { Text(problem).font(.caption).foregroundStyle(Color.ember) }
+                if let problem { Text(problem).font(.caption).foregroundStyle(Color.warningInk) }
                 HStack {
                     Spacer()
                     Button("Cancel") { showingEditor = false }
@@ -322,7 +322,7 @@ struct LocalNotetaker: View {
                         .background(Color.paper, in: RoundedRectangle(cornerRadius: 10))
                         .focused($scratchFocused)
                         .accessibilityLabel("Scratchpad note text")
-                    if let problem { Text(problem).font(.caption).foregroundStyle(Color.ember) }
+                    if let problem { Text(problem).font(.caption).foregroundStyle(Color.warningInk) }
                     HStack {
                         Text("Local notes").font(.caption).foregroundStyle(Color.muted)
                         Spacer()

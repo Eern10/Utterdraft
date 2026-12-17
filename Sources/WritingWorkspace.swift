@@ -17,7 +17,7 @@ struct WritingBanner: View {
             Image(systemName: icon).font(.system(size: 35, weight: .light))
                 .accessibilityHidden(true)
         }.foregroundStyle(.white).padding(21)
-            .background(LinearGradient(colors: [Color.ink, Color(red: 0.23, green: 0.39, blue: 0.37)],
+            .background(LinearGradient(colors: [Color.bannerBase, Color(red: 0.23, green: 0.39, blue: 0.37)],
                                        startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: RoundedRectangle(cornerRadius: 14))
     }
@@ -258,7 +258,7 @@ struct TransformsScreen: View {
                         Button("Remove") { store(customs.filter { $0.id != transform.id }); preview = "" }.buttonStyle(.link)
                     }.padding(8).background(Color.rail,in:RoundedRectangle(cornerRadius:8))
                 }
-                if let promptError { Text(promptError).font(.callout).foregroundStyle(Color.ember) }
+                if let promptError { Text(promptError).font(.callout).foregroundStyle(Color.warningInk) }
                 if !preview.isEmpty {
                     SmallLabel(text:"Preview")
                     Text(preview).textSelection(.enabled).padding(10).frame(maxWidth:.infinity,alignment:.leading)
