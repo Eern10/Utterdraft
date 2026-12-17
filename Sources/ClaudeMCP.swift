@@ -5,10 +5,17 @@ import SwiftUI
 struct ClaudeMCPCard: View {
     @State private var status = ""
 
+    private var claudeURL: URL? {
+        let main = URL(fileURLWithPath: "/Applications/Claude.app", isDirectory: true)
+        let id = "com.anthropic.claudefordesktop"
+        if Bundle(url: main)?.bundleIdentifier == id { return main }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center, spacing: 12) {
-                if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop") {
+                if let url = claudeURL {
                     Button {
                         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
                     } label: {
@@ -23,10 +30,7 @@ struct ClaudeMCPCard: View {
                     .accessibilityLabel("Open Claude Desktop")
                     .help("Open Claude Desktop")
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Claude Desktop").font(.headline)
-                    Text(status).font(.callout).foregroundStyle(Color.muted)
-                }
+                Text(status).font(.callout).foregroundStyle(Color.muted)
             }
             Text("To verify, ask Claude to run SkillType’s transcribe tool without arguments. This uses the bundled demo, not your microphone or history.")
                 .font(.callout).foregroundStyle(Color.muted)
