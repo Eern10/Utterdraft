@@ -1,0 +1,4 @@
+node_modules/
+claude-demo-receipt.v1.json
+.receipt-*
+.env*

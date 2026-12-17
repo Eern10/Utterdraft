@@ -67,9 +67,10 @@ struct WorkspaceSettings<SystemPane: View>: View {
                                 item(name, "Not available in this build.")
                             }
                         } else if section == .mcp {
-                            Text("SkillType does not expose your notes or dictations to MCP clients in this build.")
+                            ClaudeMCPCard()
+                            Text("MCP does not have access to your saved notes or dictations.")
                                 .foregroundStyle(Color.muted)
-                            ForEach(["Claude", "ChatGPT", "Gemini", "Cursor"], id: \.self) { name in
+                            ForEach(["ChatGPT", "Gemini", "Cursor"], id: \.self) { name in
                                 item(name, "Not available in this build.")
                             }
                         } else {
