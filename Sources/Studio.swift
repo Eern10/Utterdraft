@@ -319,7 +319,8 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                     self?.livePreview = text
                 }
             }
-            if route == nil {
+            // Studio comparison uses only the finalized, untrimmed local take.
+            if route == nil && (external || recordingCommand) {
                 let file = library.audio(draft.id)
                 localPreview = Task { [weak self, engine] in
                     await LocalPreview.follow(file, engine: engine, language: draft.language) { [weak self] text in
@@ -435,7 +436,9 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         setPhase(.recognizing)
         let live = liveSpeech
         let reduceNoise = self.reduceNoise
-        let requireSpeech = source == nil && (draft.source == "Microphone" || draft.source == "Spoken command")
+        // Studio diagnostic bypass: keep the speech gate for external insertion
+        // and spoken commands. Imported and cloud paths are unchanged.
+        let requireSpeech = source == nil && (draft.source == "Spoken command" || (external && draft.source == "Microphone"))
         let qualityEngine = preferQualitySpeech && qualitySpeechAvailable ? qualityModel.map { LocalEngine(executable: engine.executable, model: $0) } : nil
         livePreview = ""
         Task {
