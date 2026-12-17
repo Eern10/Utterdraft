@@ -83,7 +83,7 @@ struct WorkspaceTour: View {
     }
 }
 
-private struct LocalNote: Identifiable, Codable {
+private struct LocalNote: Identifiable, Codable, Equatable {
     var id = UUID()
     var date = Date()
     var title: String
@@ -104,6 +104,11 @@ struct LocalNotetaker: View {
     @State private var deleting: LocalNote?
     @State private var problem: String?
     @State private var loaded = false
+    @State private var scratchOpen = false
+    @State private var scratchWide = false
+    @State private var scratchTabs: [LocalNote] = []
+    @State private var activeScratch: UUID?
+    @FocusState private var scratchFocused: Bool
 
     private var notesFile: URL? {
         app.library?.root.deletingLastPathComponent().appendingPathComponent(scratch ? "scratchpad-v1.json" : "meeting-notes-v1.json")
@@ -155,7 +160,7 @@ struct LocalNotetaker: View {
                     ScrollView {
                         LazyVStack(spacing: 6) {
                             ForEach(filtered) { note in
-                                Button { selection = note.id } label: {
+                                Button { if scratch { edit(note) } else { selection = note.id } } label: {
                                     HStack(spacing: 9) {
                                         Image(systemName: "doc.text").foregroundStyle(workspaceTeal)
                                         VStack(alignment: .leading, spacing: 3) {
@@ -205,7 +210,23 @@ struct LocalNotetaker: View {
             Label("Notes stay on this Mac. No automatic meeting recording.", systemImage: "lock")
                 .font(.caption).foregroundStyle(Color.muted)
         }
-        .onAppear { load() }
+        .allowsHitTesting(!scratchOpen || !scratch)
+        .accessibilityHidden(scratch && scratchOpen)
+        .overlay {
+            if scratch && scratchOpen {
+                GeometryReader { geometry in
+                    scratchEditor
+                        .frame(width: min(max(0, geometry.size.width - 16), scratchWide ? 820 : 560),
+                               height: min(max(0, geometry.size.height - 16), scratchWide ? 640 : 440))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .onAppear {
+            load()
+            if scratch && loaded && scratchTabs.isEmpty { edit(nil) }
+        }
+        .onDisappear { if scratch { _ = saveScratch() } }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .utf8PlainText]) { result in
             do {
                 let url = try result.get()
@@ -245,8 +266,116 @@ struct LocalNotetaker: View {
     }
 
     private func edit(_ note: LocalNote?, prefill: String = "", title: String = "") {
+        if scratch {
+            if let note { selection = note.id }
+            let draft = note ?? LocalNote(title: title, body: prefill)
+            if !scratchTabs.contains(where: { $0.id == draft.id }) { scratchTabs.append(draft) }
+            activeScratch = draft.id
+            scratchOpen = true
+            return
+        }
         editing = note?.id; draftTitle = note?.title ?? title; draftBody = note?.body ?? prefill
         showingEditor = true
+    }
+    private var scratchEditor: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "square.and.pencil").foregroundStyle(workspaceTeal)
+                    .accessibilityHidden(true)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(scratchTabs) { tab in
+                            HStack(spacing: 4) {
+                                Button(tab.title.isEmpty ? "Untitled" : tab.title) { activeScratch = tab.id }
+                                    .lineLimit(1).frame(maxWidth: 145).buttonStyle(.plain)
+                                    .accessibilityAddTraits(activeScratch == tab.id ? .isSelected : [])
+                                Button { closeScratchTab(tab.id) } label: { Image(systemName: "xmark").font(.caption2) }
+                                    .buttonStyle(.borderless).accessibilityLabel("Close note tab")
+                            }
+                            .padding(7)
+                            .background(activeScratch == tab.id ? Color.pale : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                        }
+                    }
+                }
+                Button { edit(nil) } label: { Image(systemName: "plus") }
+                    .buttonStyle(.borderless).help("New note tab").accessibilityLabel("New note tab")
+                Button { scratchWide.toggle() } label: { Image(systemName: scratchWide ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+                    .buttonStyle(.borderless).accessibilityLabel(scratchWide ? "Shrink editor" : "Expand editor")
+                Button {
+                    if saveScratch() { scratchOpen = false }
+                } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless).accessibilityLabel("Close Scratchpad editor")
+                    .keyboardShortcut(.escape, modifiers: [])
+            }.padding(12)
+            Divider()
+            if let id = activeScratch {
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("Untitled", text: scratchBinding(id, \.title))
+                        .textFieldStyle(.plain).font(.title3.weight(.semibold))
+                        .accessibilityLabel("Scratchpad note title")
+                    TextEditor(text: scratchBinding(id, \.body))
+                        .scrollContentBackground(.hidden)
+                        .background(Color.paper, in: RoundedRectangle(cornerRadius: 10))
+                        .focused($scratchFocused)
+                        .accessibilityLabel("Scratchpad note text")
+                    if let problem { Text(problem).font(.caption).foregroundStyle(Color.ember) }
+                    HStack {
+                        Text("Local notes").font(.caption).foregroundStyle(Color.muted)
+                        Spacer()
+                        Button("Save note") { _ = saveScratch() }.buttonStyle(ActionStyle())
+                            .keyboardShortcut("s", modifiers: [.command])
+                        Button {
+                            if let text = scratchTabs.first(where: { $0.id == id })?.body, !text.isEmpty {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(text, forType: .string)
+                            }
+                        } label: { Label("Copy", systemImage: "doc.on.doc") }
+                            .buttonStyle(ActionStyle(primary: true))
+                    }
+                }.padding(14)
+            }
+        }
+        .background(Color.rail, in: RoundedRectangle(cornerRadius: 17))
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+        .overlay(RoundedRectangle(cornerRadius: 17).stroke(Color.rule))
+        .shadow(color: .black.opacity(0.22), radius: 20, y: 12)
+        .onAppear { scratchFocused = true }
+    }
+
+    private func scratchBinding(_ id: UUID, _ field: WritableKeyPath<LocalNote, String>) -> Binding<String> {
+        Binding(get: { scratchTabs.first { $0.id == id }?[keyPath: field] ?? "" }, set: { value in
+            if field == \.body && value.utf8.count > 200_000 {
+                problem = "Notes are limited to 200 KB."
+                return
+            }
+            if let index = scratchTabs.firstIndex(where: { $0.id == id }) {
+                scratchTabs[index][keyPath: field] = value
+                if problem == "Notes are limited to 200 KB." { problem = nil }
+            }
+        })
+    }
+
+    @discardableResult private func saveScratch() -> Bool {
+        var updated = notes
+        for draft in scratchTabs {
+            let title = String(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
+            let body = draft.body
+            if title.isEmpty && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               !updated.contains(where: { $0.id == draft.id }) { continue }
+            guard body.utf8.count <= 200_000 else { problem = "A note is over 200 KB. Shorten it before closing."; return false }
+            var saved = draft
+            saved.title = title.isEmpty ? "Untitled" : title
+            if let index = updated.firstIndex(where: { $0.id == draft.id }) { updated[index] = saved }
+            else { updated.insert(saved, at: 0) }
+        }
+        return updated == notes || persist(updated)
+    }
+
+    private func closeScratchTab(_ id: UUID) {
+        guard saveScratch() else { return }
+        scratchTabs.removeAll { $0.id == id }
+        if activeScratch == id { activeScratch = scratchTabs.last?.id }
+        if scratchTabs.isEmpty { scratchOpen = false }
     }
     private func load() {
         guard let notesFile else { problem = "Local note storage is unavailable."; return }
