@@ -7,18 +7,30 @@ struct ClaudeMCPCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("Claude Desktop").font(.headline)
-            Text(status).font(.callout).foregroundStyle(Color.muted)
+            HStack(alignment: .center, spacing: 12) {
+                if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop") {
+                    Button {
+                        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+                    } label: {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 34, height: 34)
+                            .padding(5)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Open Claude Desktop")
+                    .help("Open Claude Desktop")
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Claude Desktop").font(.headline)
+                    Text(status).font(.callout).foregroundStyle(Color.muted)
+                }
+            }
             Text("To verify, ask Claude to run SkillType’s transcribe tool without arguments. This uses the bundled demo, not your microphone or history.")
                 .font(.callout).foregroundStyle(Color.muted)
-            HStack {
-                Button("Open Claude") {
-                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop") {
-                        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
-                    } else { status = "Claude Desktop is not installed." }
-                }.buttonStyle(ActionStyle())
-                Button("Refresh Claude status") { status = Self.check() }.buttonStyle(ActionStyle())
-            }
+            Button("Refresh Claude status") { status = Self.check() }.buttonStyle(ActionStyle())
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.rail, in: RoundedRectangle(cornerRadius: 10))
