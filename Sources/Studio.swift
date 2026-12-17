@@ -435,6 +435,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         setPhase(.recognizing)
         let live = liveSpeech
         let reduceNoise = self.reduceNoise
+        let requireSpeech = source == nil && (draft.source == "Microphone" || draft.source == "Spoken command")
         let qualityEngine = preferQualitySpeech && qualitySpeechAvailable ? qualityModel.map { LocalEngine(executable: engine.executable, model: $0) } : nil
         livePreview = ""
         Task {
@@ -451,11 +452,19 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                         let result = try await route.transcribe(url,language:draft.language)
                         return (result.raw,result.formatted,duration,result.warning)
                     }
-                    if let qualityEngine,
-                       let (raw, duration) = try? qualityEngine.transcribe(url, language: draft.language, reduceNoise: reduceNoise) {
-                        return (raw, raw, duration, nil as String?)
+                    if let qualityEngine {
+                        do {
+                            let (raw, duration) = try qualityEngine.transcribe(
+                                url, language: draft.language, reduceNoise: reduceNoise, requireSpeech: requireSpeech)
+                            return (raw, raw, duration, nil as String?)
+                        } catch LocalSpeechIssue.noSpeech {
+                            throw LocalSpeechIssue.noSpeech
+                        } catch {
+                            // Infrastructure/model failures can retry with Base, still with VAD.
+                        }
                     }
-                    let (raw, duration) = try engine.transcribe(url,language:draft.language, reduceNoise: reduceNoise)
+                    let (raw, duration) = try engine.transcribe(
+                        url, language: draft.language, reduceNoise: reduceNoise, requireSpeech: requireSpeech)
                     return (raw,raw,duration,nil as String?)
                 }.value
                 guard cancelledFinal != draft.id else { throw CancellationError() }
@@ -487,6 +496,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                 live?.cancel()
                 var failed = draft; failed.problem = cancelledFinal == draft.id ? "Live dictation cancelled. Your audio is available to retry." : error.localizedDescription
                 do { try put(failed) } catch { display(failed); notify("The draft could not be saved. Check available disk space.") }
+                if error is LocalSpeechIssue { message = error.localizedDescription }
                 if external { showWindow?() }
             }
             liveSpeech = nil; cancelledFinal = nil

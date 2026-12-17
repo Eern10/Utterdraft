@@ -165,7 +165,7 @@ struct LocalPreview {
         number(UInt32(32000)); number(UInt16(2)); number(UInt16(16))
         wav.append(Data("data".utf8)); number(UInt32(pcm.count)); wav.append(pcm)
         try wav.write(to: url, options: .atomic)
-        return try engine.transcribe(url, language: language).0
+        return try engine.transcribe(url, language: language, requireSpeech: true).0
     }
 
     static func follow(_ url: URL, engine: LocalEngine, language: String,

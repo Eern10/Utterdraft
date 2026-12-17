@@ -14,7 +14,7 @@ Phrasebook stores shared and language-specific replacements on this Mac. Prefere
 
 Open **Plans** for Basic ₹99, Classic ₹199 or Standard ₹299 per month. The supplied build offers a local checkout preview. Select a tier and simulate success or failure without entering payment details. Existing history and the built-in sample remain accessible without a purchase. In a merchant-connected build, select a plan, authorize in the Razorpay browser widget and return to refresh. Save the recovery key in a password manager. An authorization covers up to 12 monthly charges.
 
-Offline recognition is the default. During microphone dictation, the studio previews the most recent speech. Finish runs recognition across the full recording and saves the final transcript. Cancel retains the recording for an explicit retry. The configured build also supports an optional HTTPS speech route in Preferences. See [billing and cloud setup](Billing/README.md).
+Offline recognition is the default. During microphone dictation, the studio previews the most recent speech. For local microphone dictation, a bundled speech detector checks both the preview and the final recording. If nothing is recognized as speech, SkillType does not save or auto-paste a transcript; the recording remains available for retry. Imported audio and the optional cloud recognizer keep their existing behavior. Cancel retains the recording for an explicit retry. The configured build also supports an optional HTTPS speech route in Preferences. See [billing and cloud setup](Billing/README.md).
 
 ## First use
 
@@ -41,9 +41,12 @@ Requirements are an Apple silicon Mac, Xcode Command Line Tools, CMake, and netw
 ```sh
 ./Scripts/build.sh
 ./Scripts/test.sh ./build/SkillType.app
+bash ./Scripts/test-speech-activity.sh ./build/SkillType.app
 ./Scripts/package.sh ./build/SkillType.dmg
 ```
 
 The package script builds the application, runs the integration suite with network access denied during recognition, and creates a drag-to-Applications disk image. The suite uses a temporary library and synthesized speech, including a spoken snippet. It also tests the bundled human-speech sample. Set `SKILLTYPE_CACHE` to reuse a previous build cache. The upstream [whisper.cpp model and engine](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6), [GGML weights](https://huggingface.co/ggerganov/whisper.cpp), and [sample recording](https://github.com/ggml-org/whisper.cpp/blob/v1.9.6/samples/jfk.wav) are bundled. Third-party license notices ship inside the app.
 
 [Research and product decisions](RESEARCH.md) · [Commercial release handoff](RELEASE.md)
+
+The local speech detector uses the checksummed [Silero VAD model distributed by whisper.cpp](https://huggingface.co/ggml-org/whisper-vad); it runs without a network connection.
