@@ -109,6 +109,7 @@ struct LocalNotetaker: View {
     @State private var scratchTabs: [LocalNote] = []
     @State private var activeScratch: UUID?
     @FocusState private var scratchFocused: Bool
+    @FocusState private var scratchSearchFocused: Bool
 
     private var notesFile: URL? {
         app.library?.root.deletingLastPathComponent().appendingPathComponent(scratch ? "scratchpad-v1.json" : "meeting-notes-v1.json")
@@ -145,6 +146,7 @@ struct LocalNotetaker: View {
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 10) {
                     TextField("Search local notes", text: $query).textFieldStyle(.roundedBorder)
+                        .focused($scratchSearchFocused)
                     VStack(alignment: .leading, spacing: 5) {
                         SmallLabel(text: "Today")
                         let count = notes.filter { Calendar.current.isDateInToday($0.date) }.count
@@ -210,6 +212,7 @@ struct LocalNotetaker: View {
             Label("Notes stay on this Mac. No automatic meeting recording.", systemImage: "lock")
                 .font(.caption).foregroundStyle(Color.muted)
         }
+        .disabled(scratch && scratchOpen)
         .allowsHitTesting(!scratchOpen || !scratch)
         .accessibilityHidden(scratch && scratchOpen)
         .overlay {
@@ -271,6 +274,7 @@ struct LocalNotetaker: View {
             let draft = note ?? LocalNote(title: title, body: prefill)
             if !scratchTabs.contains(where: { $0.id == draft.id }) { scratchTabs.append(draft) }
             activeScratch = draft.id
+            scratchSearchFocused = false
             scratchOpen = true
             return
         }
@@ -339,7 +343,11 @@ struct LocalNotetaker: View {
         .clipShape(RoundedRectangle(cornerRadius: 17))
         .overlay(RoundedRectangle(cornerRadius: 17).stroke(Color.rule))
         .shadow(color: .black.opacity(0.22), radius: 20, y: 12)
-        .onAppear { scratchFocused = true }
+        .defaultFocus($scratchFocused, true)
+        .task {
+            await Task.yield()
+            if !Task.isCancelled { scratchFocused = true }
+        }
     }
 
     private func scratchBinding(_ id: UUID, _ field: WritableKeyPath<LocalNote, String>) -> Binding<String> {
