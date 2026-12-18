@@ -3,14 +3,36 @@ import AppKit
 import ApplicationServices
 import AVFoundation
 
+enum SkillTypeAppearance: String, CaseIterable, Identifiable {
+    case light = "Light", dark = "Dark", system = "System"
+    static let preferenceKey = "skilltype.appearance.v1"
+    var id: Self { self }
+    var appKit: NSAppearance? {
+        switch self {
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        case .system: return nil
+        }
+    }
+}
+
 extension Color {
-    static let paper = Color(red: 0.974, green: 0.969, blue: 0.948)
-    static let rail = Color(red: 0.937, green: 0.933, blue: 0.906)
-    static let ink = Color(red: 0.115, green: 0.157, blue: 0.147)
-    static let muted = Color(red: 0.32, green: 0.365, blue: 0.334)
-    static let rule = Color(red: 0.81, green: 0.821, blue: 0.775)
+    static func adaptive(_ light: (Double, Double, Double), _ dark: (Double, Double, Double)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
+        })
+    }
+    static let paper = adaptive((0.974, 0.969, 0.948), (0.086, 0.116, 0.103))
+    static let rail = adaptive((0.937, 0.933, 0.906), (0.137, 0.172, 0.156))
+    static let ink = adaptive((0.115, 0.157, 0.147), (0.925, 0.953, 0.929))
+    static let muted = adaptive((0.32, 0.365, 0.334), (0.66, 0.73, 0.68))
+    static let rule = adaptive((0.81, 0.821, 0.775), (0.277, 0.337, 0.301))
     static let ember = Color(red: 0.66, green: 0.255, blue: 0.16)
-    static let pale = Color(red: 0.91, green: 0.93, blue: 0.865)
+    static let warningInk = adaptive((0.66, 0.255, 0.16), (1, 0.65, 0.51))
+    static let pale = adaptive((0.91, 0.93, 0.865), (0.23, 0.31, 0.25))
+    static let bannerBase = Color(red: 0.115, green: 0.157, blue: 0.147)
+    static let raised = adaptive((1, 1, 1), (0.17, 0.21, 0.19))
 }
 func clockText(_ seconds: Double) -> String { String(format: "%02d:%02d", Int(max(0,seconds))/60, Int(max(0,seconds))%60) }
 
@@ -43,6 +65,8 @@ struct ActionStyle: ButtonStyle {
 
 struct StudioView: View {
     @ObservedObject var app: Studio
+    @AppStorage("skilltype.workspaceTourSeen") private var tourSeen = false
+    @State private var showTour = false
     @State private var editing: Draft?
     @State private var removing: Draft?
     @State private var query = ""
@@ -63,23 +87,38 @@ struct StudioView: View {
                     }
                 }.padding(.bottom, 20)
                 switch app.page {
+                case .home: SkillTypeHome(app: app) { showTour = true }
+                case .notetaker: LocalNotetaker(app: app)
+                case .insights: UsageInsights(drafts: app.drafts)
                 case .aiEdit: EditWorkspace(app:app)
                 case .command: CommandWorkspace(app:app)
                 case .studio: recordingPage
                 case .library: history
-                case .phrases: Phrasebook(app: app)
-                case .settings: preferences
+                case .phrases: WritingCollection(app: app, dictionary: true)
+                case .snippets: WritingCollection(app: app, dictionary: false)
+                case .style: StyleProfiles(app: app)
+                case .transforms: TransformsScreen(app: app)
+                case .scratchpad: LocalNotetaker(app: app, scratch: true)
+                case .settings: WorkspaceSettings(app: app) { preferences }
                 case .plans: Plans(billing:app.billing)
                 }
             }.padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 22)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Color.paper).foregroundStyle(Color.ink).preferredColorScheme(.light)
+        .background(Color.paper).foregroundStyle(Color.ink)
         .tint(Color.ember).frame(minWidth: 784, minHeight: 552)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await app.billing.refresh(automatic:true) }
             microphoneAccess = AVCaptureDevice.authorizationStatus(for: .audio)
             insertionAccess = AXIsProcessTrusted()
+        }
+        .onAppear { if !tourSeen { showTour = true } }
+        .sheet(isPresented: $showTour, onDismiss: { tourSeen = true }) {
+            WorkspaceTour(shortcut: app.shortcut.rawValue) { page in
+                tourSeen = true
+                showTour = false
+                if let page { app.page = page }
+            }
         }
         .sheet(item: $editing) { draft in Editor(app: app, draft: draft) }
         .alert("Delete this draft?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
@@ -93,10 +132,11 @@ struct StudioView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) { Mark(); Text("SkillType").font(.system(size: 23, weight: .semibold, design: .serif)) }
                 .padding(.bottom, 36)
+            ScrollView { VStack(alignment: .leading, spacing: 0) {
             ForEach(Page.allCases, id: \.self) { page in
                 Button { app.page = page } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: page == .studio ? "waveform" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : "slider.horizontal.3")
+                        Image(systemName: page == .home ? "square.grid.2x2" : page == .studio ? "waveform" : page == .notetaker ? "note.text" : page == .insights ? "chart.bar.xaxis" : page == .library ? "clock.arrow.circlepath" : page == .phrases ? "text.book.closed" : page == .snippets ? "scissors" : page == .style ? "textformat" : page == .transforms ? "wand.and.stars" : page == .scratchpad ? "square.and.pencil" : "slider.horizontal.3")
                             .font(.system(size: 14, weight: .medium)).frame(width: 18)
                         Text(page.rawValue).font(.system(size: 13, weight: app.page == page ? .semibold : .regular))
                         Spacer()
@@ -105,10 +145,14 @@ struct StudioView: View {
                     .foregroundStyle(app.page == page ? Color.paper : Color.muted)
                 }.buttonStyle(.plain).padding(.bottom, 5)
             }
-            Spacer()
+            } }.scrollIndicators(.hidden)
+            Spacer(minLength: 8)
+            Button { showTour = true } label: {
+                Label("Quick start", systemImage: "sparkles").font(.system(size: 12, weight: .medium))
+            }.buttonStyle(.plain).padding(.bottom, 14)
             Rectangle().fill(Color.rule).frame(height: 1).padding(.bottom, 14)
             Label("On-device engine", systemImage: "cpu").font(.system(size: 12, weight: .semibold))
-            Text("Whisper · Base").font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.muted).padding(.leading, 21).padding(.top, 4)
+            Text(app.offlineSpeechLabel).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.muted).padding(.leading, 21).padding(.top, 4)
         }.padding(.horizontal, 13).padding(.vertical, 23).frame(maxHeight: .infinity).background(Color.rail)
     }
 
@@ -154,11 +198,11 @@ struct StudioView: View {
                     SmallLabel(text: "Writing style")
                     Picker("Writing style", selection: $app.writingStyle) {
                         ForEach(WritingStyle.allCases) { Text($0.rawValue).tag($0) }
-                    }.labelsHidden().pickerStyle(.segmented).frame(width: 192).disabled(app.busy)
-                        .help("Light cleanup removes English filler sounds such as um and uh. The editor preserves the original.")
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 265).disabled(app.busy)
+                        .help("Light removes English filler sounds. Polish also normalizes punctuation spacing without rewriting. Restore the original in the editor.")
                 }
-                if app.writingStyle == .clean && app.language != "en" {
-                    Text("Light cleanup uses English. Other language settings keep the recognized wording.").font(.caption).foregroundStyle(Color.muted)
+                if app.writingStyle != .original && app.language != "en" {
+                    Text("Cleanup uses English. Other language settings keep the recognized wording.").font(.caption).foregroundStyle(Color.muted)
                 }
                 Divider()
                 HStack { SmallLabel(text: "Transcript"); Spacer()
@@ -253,6 +297,7 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SmallLabel(text: "Transcription")
+                BackendConnectionStatus(billing:app.billing)
                 Toggle("Use hosted speech recognition",isOn:$app.useCloud).disabled(app.billing.config.endpoint == nil || app.busy)
                 Text(app.billing.config.endpoint == nil ? "Offline mode is active. Hosted dictation requires a configured service." : "When enabled, microphone audio streams during recording. Personal vocabulary, tone and optionally the destination app name are sent to the merchant’s speech service.").foregroundStyle(Color.muted)
                 if app.useCloud {
@@ -277,7 +322,17 @@ struct StudioView: View {
                 }
                 Divider()
                 SmallLabel(text: "Dictation")
+                Toggle("Show floating recording bar", isOn: $app.showRecordingBar).toggleStyle(.switch)
                 Picker("Global shortcut", selection: $app.shortcut) { ForEach(Shortcut.allCases) { Text($0.rawValue).tag($0) } }.frame(maxWidth: 340).disabled(app.busy)
+                Toggle("Higher accuracy model (Whisper Turbo)", isOn: $app.preferQualitySpeech)
+                    .disabled(!app.qualitySpeechAvailable || app.busy)
+                Text(app.qualitySpeechAvailable ?
+                     "Whisper Turbo runs on this Mac. It can take longer; if it can’t finish, SkillType retries with Base." :
+                     "Whisper Turbo is optional and isn’t installed on this Mac.")
+                    .font(.callout).foregroundStyle(Color.muted)
+                Toggle("Background noise reduction (offline)", isOn: $app.reduceNoise)
+                Text("Reduces steady noise such as fans before local transcription. Clear audio is left alone when possible.")
+                    .font(.callout).foregroundStyle(Color.muted)
                 Picker("Shortcut behavior", selection: $app.holdToTalk) {
                     Text("Press to toggle").tag(false)
                     Text("Hold to talk").tag(true)
@@ -337,7 +392,7 @@ struct Editor: View {
         VStack(alignment: .leading, spacing: 15) {
             Text("Edit transcript").font(.system(size: 27, design: .serif))
             TextEditor(text: $value).font(.system(size: 16)).scrollContentBackground(.hidden)
-                .padding(9).background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                .padding(9).background(Color.raised, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.rule)).accessibilityLabel("Transcript")
             DisclosureGroup("Original recognition", isExpanded: $showOriginal) {
                 ScrollView { Text(draft.original ?? "").textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 90)
@@ -348,7 +403,7 @@ struct Editor: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save changes") { if app.edit(draft, text: value) { dismiss() } }.keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 540, height: 370).background(Color.paper).preferredColorScheme(.light)
+        }.padding(22).frame(width: 540, height: 370).background(Color.paper)
     }
 }
 
@@ -356,13 +411,25 @@ struct RecordingIndicator: View {
     @ObservedObject var app: Studio
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: app.phase == .recording ? "mic.fill" : "waveform").foregroundStyle(Color.pale)
-            Text(app.phase == .recording ? "Recording" : "Transcribing").fontWeight(.semibold)
-            Spacer()
-            Text(clockText(app.elapsed)).monospacedDigit()
+            if app.phase == .idle {
+                Button {
+                    app.page = .studio
+                    app.toggle()
+                } label: {
+                    Label("Start", systemImage: "mic.fill")
+                        .fontWeight(.semibold).padding(.vertical, 5)
+                }.buttonStyle(.plain).accessibilityLabel("Start recording from the floating bar")
+                Spacer()
+                Text(app.shortcut.rawValue).font(.caption).opacity(0.8)
+            } else {
+                Image(systemName: app.phase == .recording ? "mic.fill" : "waveform").foregroundStyle(Color.pale)
+                Text(app.phase == .recording ? "Recording" : "Transcribing").fontWeight(.semibold)
+                Spacer()
+                Text(clockText(app.elapsed)).monospacedDigit()
+            }
         }
         .font(.system(size: 13)).foregroundStyle(Color.white)
         .padding(.horizontal, 17).frame(width: 210, height: 40)
-        .background(Color.ink, in: Capsule())
+        .background(Color.bannerBase, in: Capsule())
     }
 }

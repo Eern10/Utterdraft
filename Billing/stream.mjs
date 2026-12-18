@@ -2,7 +2,8 @@ import {WebSocketServer} from 'ws';
 import {Readable} from 'node:stream';
 import {randomBytes} from 'node:crypto';
 import {BillingError, customer, digest} from './service.mjs';
-import {dictate} from './cloud.mjs';
+import {dictate, refineTranscript} from './cloud.mjs';
+import {openAzureSpeech} from './azure-speech.mjs';
 
 function wave(pcm) {
   const header = Buffer.alloc(44);
@@ -15,7 +16,7 @@ function wave(pcm) {
   return Buffer.concat([header, pcm]);
 }
 
-export function attachSpeech(server, service, env = process.env) {
+export function attachSpeech(server, service, env = process.env, azureFactory = openAzureSpeech) {
   const tickets = new Map();
   const sockets = new WebSocketServer({noServer:true, maxPayload:256004, perMessageDeflate:false});
   async function ticket(owner) {
@@ -39,10 +40,10 @@ export function attachSpeech(server, service, env = process.env) {
   function session(ws, owner) {
     const frames = [];
     const controller = new AbortController();
-    let size = 0, sequence = 0, busy = false, meta, lastPreview = 0;
+    let size = 0, sequence = 0, busy = false, meta, lastPreview = 0, azure, status;
     const deadline = setTimeout(() => ws.terminate(), 10*60*1000);
     ws.on('error', () => ws.terminate());
-    ws.on('close', () => { clearTimeout(deadline); controller.abort(); frames.length = 0; });
+    ws.on('close', () => { clearTimeout(deadline); controller.abort(); azure?.close(); frames.length = 0; });
     const send = value => { if (ws.readyState === 1) ws.send(JSON.stringify(value)); };
     async function recognize(pcm, metadata, preview = false) {
       const req = Readable.from([wave(pcm)]);
@@ -58,15 +59,29 @@ export function attachSpeech(server, service, env = process.env) {
           const m = JSON.parse(data);
           if (!meta && m.type === 'start' && m.version === 1 && /^(auto|[a-z]{2,3})$/.test(m.language)) {
             meta = {language:m.language, context:m.context || {}, vocabulary:m.vocabulary || {}};
+            if (env.SPEECH_STREAM_PROVIDER === 'azure') {
+              status = JSON.parse(Buffer.from((await service.status(owner)).payload,'base64'));
+              if (!(status.until > Date.now()/1000)) throw new BillingError('Active subscription required.',403);
+              if (status.plan === 'basic') meta.vocabulary = {};
+              azure = await azureFactory(meta,env,controller.signal);
+            }
             send({type:'ready'});
           } else if (meta && m.type === 'finish' && m.lastSequence === sequence && size) {
-            const result = await recognize(Buffer.concat(frames), meta);
+            const result = azure
+              ? await refineTranscript(await azure.finish(),status,meta,env,controller.signal)
+              : await recognize(Buffer.concat(frames), meta);
             send({type:'final', ...result}); ws.close(1000);
           } else throw Error();
         } else {
           if (!meta || data.length <= 4 || data.length % 2 || data.readUInt32BE(0) !== sequence + 1) throw Error();
           if (size + data.length - 4 > 480*32000) throw new BillingError('Recording exceeds eight minutes.',413);
-          frames.push(data.subarray(4)); size += data.length - 4; sequence++;
+          const pcm = data.subarray(4); size += pcm.length; sequence++;
+          if (azure) {
+            azure.push(pcm);
+            send({type:'ack', through:sequence, partial:azure.preview() || undefined});
+            return;
+          }
+          frames.push(pcm);
           let partial;
           if (size - lastPreview >= 64000) {
             lastPreview = size;

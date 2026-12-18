@@ -15,6 +15,7 @@ struct Draft: Identifiable, Codable, Equatable {
     var original: String?
     var text = ""
     var problem: String?
+    var wasAutoEdited: Bool?
     var words: Int { text.split(whereSeparator: { $0.isWhitespace }).count }
     var pending: Bool { original == nil }
 }

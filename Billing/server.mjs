@@ -1,3 +1,5 @@
+import {createSlackPilot} from './slack-pilot.mjs';
+import {capabilities} from "./health.mjs";
 import {editSelection} from './edit.mjs';
 import {attachSpeech} from './stream.mjs';
 import {dictate} from './cloud.mjs';
@@ -32,6 +34,7 @@ async function api(method,path,body) {
   return r.json();
 }
 const service = new Billing({file:join(directory,mode+'.sqlite'),api,keyID,keySecret:secret,signingKey,planIDs,environment:mode});
+const slackPilot = createSlackPilot(env);
 const assets = new Map([['/checkout',['checkout.html','text/html']],['/checkout.js',['checkout.js','text/javascript']],['/checkout.css',['checkout.css','text/css']]]);
 const server = http.createServer(async(req,res)=>{
   res.setHeader('cache-control','no-store'); res.setHeader('referrer-policy','no-referrer');
@@ -39,10 +42,13 @@ const server = http.createServer(async(req,res)=>{
   const reply = (code,value)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(value));};
   try {
     const path = req.url.split('?')[0];
+    if (req.method === 'GET' && path === '/healthz') return reply(200,await capabilities(mode,env));
     if (req.method === 'GET' && assets.has(path)) {
       const [name,type] = assets.get(path);res.setHeader('content-type',type+'; charset=utf-8');
       res.end(readFileSync(new URL('public/'+name,import.meta.url))); return;
     }
+    if (req.method === 'GET' && path === '/v1/connectors/slack/callback' && slackPilot)
+      return reply(200,await slackPilot.callback(new URL(req.url,'http://localhost').searchParams));
     if (req.method !== 'POST') throw new BillingError('Not found.',404);
     if(path==='/dictate') return reply(200,await dictate(req,service,customer(req.headers.authorization)));
     const chunks=[]; let size=0;
@@ -60,6 +66,13 @@ const server = http.createServer(async(req,res)=>{
     }
     if (path==='/confirm') return reply(200,await service.confirm(body));
     const owner=customer(req.headers.authorization);
+    if (path.startsWith('/v1/connectors/slack/') && slackPilot) {
+      const action = path.slice('/v1/connectors/slack/'.length);
+      if (action === 'start') return reply(200,slackPilot.start(owner));
+      if (action === 'test') return reply(200,await slackPilot.test(owner));
+      if (action === 'status') return reply(200,slackPilot.status(owner));
+      if (action === 'disconnect') return reply(200,slackPilot.disconnect(owner));
+    }
     if (path==='/v1/edits') return reply(200,await editSelection(service,owner,body));
     if (path==='/v1/speech/tickets') return reply(200,await speech.ticket(owner));
     if (path==='/start') return reply(200,await service.start(owner,body.plan));
@@ -71,4 +84,4 @@ const server = http.createServer(async(req,res)=>{
   }
 });
 const speech = attachSpeech(server, service);
-server.listen(Number(env.PORT || 8787),env.HOST || '127.0.0.1',()=>console.log('SkillType billing ready ('+mode+').'));
+server.listen(Number(env.PORT || 8787),env.HOST || "127.0.0.1",()=>console.log("SkillType gateway listening on port "+server.address().port+" ("+mode+")."));

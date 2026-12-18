@@ -5,13 +5,13 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Page: String, CaseIterable { case studio = "Studio", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Phrasebook", settings = "Preferences", plans = "Plans" }
+enum Page: String, CaseIterable { case home = "Home", studio = "Studio", notetaker = "Notetaker", insights = "Insights", aiEdit = "AI Edit", command = "Agent Command", library = "History", phrases = "Dictionary", snippets = "Snippets", style = "Style", transforms = "Transforms", scratchpad = "Scratchpad", settings = "Preferences", plans = "Plans" }
 enum Phase { case idle, permission, recording, recognizing }
 struct Notice: Identifiable { let id = UUID(); let text: String }
 
 @MainActor
 final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
-    @Published var page = Page.studio
+    @Published var page = Page.home
     @Published private(set) var phase = Phase.idle
     @Published private(set) var drafts: [Draft] = []
     @Published var selected: UUID?
@@ -52,8 +52,25 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         catch { notify(error.localizedDescription) }
     }
 
+    @Published var profileStyles: [String:String] = [:] {
+        didSet { defaults.set(profileStyles, forKey: "writingProfiles.v1") }
+    }
+    private var captureStyle: WritingStyle?
+    func style(for profile: WritingProfile) -> WritingStyle? {
+        WritingStyle(rawValue: profileStyles[profile.rawValue] ?? "")
+    }
+    func setStyle(_ style: WritingStyle?, for profile: WritingProfile) {
+        profileStyles[profile.rawValue] = style?.rawValue
+    }
+
     @Published var writingStyle: WritingStyle {
         didSet { defaults.set(writingStyle.rawValue, forKey: "writingStyle") }
+    }
+    @Published var showRecordingBar: Bool {
+        didSet {
+            defaults.set(showRecordingBar, forKey: "recordingBar.enabled")
+            reportActivity?(phase)
+        }
     }
     @Published var holdToTalk: Bool { didSet { defaults.set(holdToTalk, forKey: "holdToTalk") } }
     @Published private(set) var snippets: [String: String] {
@@ -87,6 +104,17 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         }
     }
 
+    @Published var preferQualitySpeech: Bool {
+        didSet { defaults.set(preferQualitySpeech, forKey: "skilltype.qualitySpeech.v1") }
+    }
+    private let qualityModel: URL?
+    var qualitySpeechAvailable: Bool {
+        guard let qualityModel else { return false }
+        return FileManager.default.isReadableFile(atPath: qualityModel.path)
+    }
+    var offlineSpeechLabel: String { preferQualitySpeech && qualitySpeechAvailable ? "Whisper · Turbo" : "Whisper · Base" }
+
+    @Published var reduceNoise: Bool { didSet { defaults.set(reduceNoise, forKey: "skilltype.noiseReduction.v1") } }
     @Published var useCloud: Bool { didSet { defaults.set(useCloud,forKey:"cloudRoute") } }
     @Published var tone: String { didSet { defaults.set(tone,forKey:"cloudTone") } }
     private var destination = ""
@@ -141,17 +169,30 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     private var target: InsertionTarget?
     private(set) var external = false
     var showWindow: (() -> Void)?
+    @Published var appearance: SkillTypeAppearance {
+        didSet {
+            defaults.set(appearance.rawValue, forKey: SkillTypeAppearance.preferenceKey)
+            applyAppearance?(appearance)
+        }
+    }
+    var applyAppearance: ((SkillTypeAppearance) -> Void)?
     var reportActivity: ((Phase) -> Void)?
     var draft: Draft? { drafts.first { $0.id == selected } }
     var busy: Bool { phase != .idle }
 
-    init(root: URL, engine: LocalEngine, defaults: UserDefaults = .standard, billingConfig: BillingConfig = .bundled()) {
+    init(root: URL, engine: LocalEngine, defaults: UserDefaults = .standard, billingConfig: BillingConfig = .bundled(), qualityModel: URL? = nil) {
         shareAppContext = defaults.bool(forKey:"shareAppContext")
         useCloud = defaults.bool(forKey:"cloudRoute"); tone = defaults.string(forKey:"cloudTone") ?? "Neutral"
         billing = BillingStore(config: billingConfig,defaults:defaults)
         self.engine = engine
         self.defaults = defaults
+        self.qualityModel = qualityModel
+        self.preferQualitySpeech = defaults.bool(forKey: "skilltype.qualitySpeech.v1")
+        self.reduceNoise = defaults.object(forKey: "skilltype.noiseReduction.v1") as? Bool ?? true
+        self.appearance = SkillTypeAppearance(rawValue: defaults.string(forKey: SkillTypeAppearance.preferenceKey) ?? "") ?? .system
         self.writingStyle = WritingStyle(rawValue: defaults.string(forKey: "writingStyle") ?? "") ?? .original
+        self.profileStyles = defaults.dictionary(forKey:"writingProfiles.v1") as? [String:String] ?? [:]
+        self.showRecordingBar = defaults.object(forKey: "recordingBar.enabled") as? Bool ?? true
         self.holdToTalk = defaults.bool(forKey: "holdToTalk")
         self.snippets = defaults.dictionary(forKey: "snippets") as? [String: String] ?? [:]
         self.legacySpellings = defaults.dictionary(forKey: "spellings") as? [String: String] ?? [:]
@@ -197,7 +238,14 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
 
     func toggle(external: Bool = false, commandInput: Bool = false) {
         if phase == .recording { finishRecording(); return }
-        guard phase == .idle, library != nil, require(.basic) else { return }
+        guard phase == .idle, library != nil else { return }
+        if external && InsertionTarget.focusedFieldIsSecure() {
+            showWindow?()
+            notify("Dictation is paused in password fields. Move to a regular text field and try again.")
+            return
+        }
+        guard require(.basic) else { return }
+        captureStyle = external ? style(for: WritingProfile.classify(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)) : nil
         recordingCommand = commandInput
         focusChanged = false
         destination = external && useCloud && shareAppContext ? NSWorkspace.shared.frontmostApplication?.localizedName ?? "" : ""
@@ -242,12 +290,18 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
 
     private func beginRecording() {
         guard let library else { return }
+        if external && InsertionTarget.focusedFieldIsSecure() {
+            setPhase(.idle); target = nil; external = false
+            showWindow?()
+            notify("Dictation is paused in password fields. Move to a regular text field and try again.")
+            return
+        }
         var created: Draft?
         do {
             let draft = try library.create(source: recordingCommand ? "Spoken command" : "Microphone", language:language)
             created = draft
             let route = useCloud && !recordingCommand ? try billing.cloudRoute(context:["app":external ? destination : "", "tone":tone,
-                "style":billing.allows(.classic) ? writingStyle.rawValue : WritingStyle.original.rawValue],
+                "style":billing.allows(.classic) ? (captureStyle ?? writingStyle).rawValue : WritingStyle.original.rawValue],
                 vocabulary:billing.allows(.classic) ? spellings : [:]) : nil
             let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000,
                 AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
@@ -265,7 +319,8 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                     self?.livePreview = text
                 }
             }
-            if route == nil {
+            // Studio comparison uses only the finalized, untrimmed local take.
+            if route == nil && (external || recordingCommand) {
                 let file = library.audio(draft.id)
                 localPreview = Task { [weak self, engine] in
                     await LocalPreview.follow(file, engine: engine, language: draft.language) { [weak self] text in
@@ -376,10 +431,15 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     private func recognize(_ draft: Draft, importing source: URL? = nil, commandCapture: Bool = false) {
         guard let library else { return }
         let url = library.audio(draft.id), engine = self.engine
-        let style: WritingStyle = billing.allows(.classic) ? writingStyle : .original, rules = billing.allows(.classic) ? rules(for:draft.language) : [:], expansions = billing.allows(.standard) ? snippets : [:]
+        let style: WritingStyle = billing.allows(.classic) ? (external ? captureStyle ?? writingStyle : writingStyle) : .original, rules = billing.allows(.classic) ? rules(for:draft.language) : [:], expansions = billing.allows(.standard) ? snippets : [:]
         current = draft.id; selected = draft.id; message = nil
         setPhase(.recognizing)
         let live = liveSpeech
+        let reduceNoise = self.reduceNoise
+        // Studio diagnostic bypass: keep the speech gate for external insertion
+        // and spoken commands. Imported and cloud paths are unchanged.
+        let requireSpeech = source == nil && (draft.source == "Spoken command" || (external && draft.source == "Microphone"))
+        let qualityEngine = preferQualitySpeech && qualitySpeechAvailable ? qualityModel.map { LocalEngine(executable: engine.executable, model: $0) } : nil
         livePreview = ""
         Task {
             do {
@@ -395,7 +455,19 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                         let result = try await route.transcribe(url,language:draft.language)
                         return (result.raw,result.formatted,duration,result.warning)
                     }
-                    let (raw, duration) = try engine.transcribe(url,language:draft.language)
+                    if let qualityEngine {
+                        do {
+                            let (raw, duration) = try qualityEngine.transcribe(
+                                url, language: draft.language, reduceNoise: reduceNoise, requireSpeech: requireSpeech)
+                            return (raw, raw, duration, nil as String?)
+                        } catch LocalSpeechIssue.noSpeech {
+                            throw LocalSpeechIssue.noSpeech
+                        } catch {
+                            // Infrastructure/model failures can retry with Base, still with VAD.
+                        }
+                    }
+                    let (raw, duration) = try engine.transcribe(
+                        url, language: draft.language, reduceNoise: reduceNoise, requireSpeech: requireSpeech)
                     return (raw,raw,duration,nil as String?)
                 }.value
                 guard cancelledFinal != draft.id else { throw CancellationError() }
@@ -404,7 +476,8 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                 completed.original = text
                 let command = WritingTools.snippetName(text)
                 let snippet = command.hasPrefix("insert ") ? expansions[String(command.dropFirst(7))] : nil
-                completed.text = commandCapture || warning != nil ? text : snippet ?? WritingTools.output(formatted, language: draft.language, style: style, spellings: rules, snippets: [:])
+                completed.text = commandCapture || warning != nil ? text : snippet ?? WritingTools.output(style == .polish ? text : formatted, language: draft.language, style: style, spellings: rules, snippets: [:])
+                completed.wasAutoEdited = !commandCapture && completed.text != text
                 completed.duration = duration; completed.problem = nil
                 try put(completed)
                 do { try FileManager.default.removeItem(at: url) }
@@ -426,6 +499,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                 live?.cancel()
                 var failed = draft; failed.problem = cancelledFinal == draft.id ? "Live dictation cancelled. Your audio is available to retry." : error.localizedDescription
                 do { try put(failed) } catch { display(failed); notify("The draft could not be saved. Check available disk space.") }
+                if error is LocalSpeechIssue { message = error.localizedDescription }
                 if external { showWindow?() }
             }
             liveSpeech = nil; cancelledFinal = nil

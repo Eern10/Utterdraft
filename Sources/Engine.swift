@@ -1,6 +1,14 @@
 import Foundation
 import AVFoundation
 
+enum LocalSpeechIssue: LocalizedError {
+    case noSpeech
+
+    var errorDescription: String? {
+        "No speech detected. Nothing was transcribed or pasted. Your recording is available to retry."
+    }
+}
+
 struct LocalEngine {
     let executable: URL
     let model: URL
@@ -45,16 +53,45 @@ struct LocalEngine {
         return Double(file.length) / file.processingFormat.sampleRate
     }
 
-    func transcribe(_ audio: URL, language: String) throws -> (String, TimeInterval) {
+    func transcribe(_ audio: URL, language: String, reduceNoise: Bool = false, requireSpeech: Bool = false) throws -> (String, TimeInterval) {
         let duration = try inspect(audio)
         guard FileManager.default.isExecutableFile(atPath: executable.path),
               FileManager.default.fileExists(atPath: model.path) else {
             throw AppIssue("The bundled speech engine is missing. Reopen a complete copy of SkillType.")
         }
+        var vadArguments: [String] = []
+        if requireSpeech {
+            let vadModel = modelDirectoryVAD
+            guard FileManager.default.isReadableFile(atPath: vadModel.path) else {
+                throw AppIssue("The speech detector is missing. Reinstall a complete copy of SkillType.")
+            }
+            // Keep short words and surrounding context. Never decode a mic take
+            // without VAD when a VAD-enabled attempt finds no speech.
+            vadArguments = ["--vad", "-vm", vadModel.path, "-vspd", "128", "-vsd", "500", "-vp", "480"]
+        }
         let prefix = audio.deletingLastPathComponent().appendingPathComponent("recognition-" + UUID().uuidString)
         let output = prefix.appendingPathExtension("txt")
-        defer { try? FileManager.default.removeItem(at: output) }
-        let args = ["-m",model.path,"-f",audio.path,"-l",language,"-t","4","-otxt","-of",prefix.path,"-np","-nt","-sns"]
+        let filtered = prefix.appendingPathExtension("wav")
+        defer {
+            try? FileManager.default.removeItem(at: output)
+            try? FileManager.default.removeItem(at: filtered)
+        }
+        if reduceNoise, (try? DictationNoiseReduction.prepare(audio, at: filtered)) == true,
+           let text = try? recognizeFile(filtered, language: language, using: prefix, output: output, vadArguments: vadArguments) {
+            return (text, duration)
+        }
+        let text = try recognizeFile(audio, language: language, using: prefix, output: output, vadArguments: vadArguments)
+        return (text, duration)
+    }
+
+    private var modelDirectoryVAD: URL {
+        executable.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/ggml-silero-v6.2.0.bin")
+    }
+
+    private func recognizeFile(_ audio: URL, language: String, using prefix: URL, output: URL, vadArguments: [String]) throws -> String {
+        try? FileManager.default.removeItem(at: output)
+        let args = ["-m",model.path,"-f",audio.path,"-l",language,"-t","4","-otxt","-of",prefix.path,"-np","-nt","-sns"] + vadArguments
         // The CPU path also works when Metal cannot initialize in a restricted desktop session.
         var status = try run(executable, args)
         if status != 0 || !FileManager.default.fileExists(atPath: output.path) {
@@ -67,8 +104,9 @@ struct LocalEngine {
         let text = result.split(whereSeparator: { $0.isNewline })
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
         guard !text.isEmpty, text != "[BLANK_AUDIO]" else {
+            if !vadArguments.isEmpty { throw LocalSpeechIssue.noSpeech }
             throw AppIssue("No speech was recognized. Check the language and retry your saved audio.")
         }
-        return (text, duration)
+        return text
     }
 }

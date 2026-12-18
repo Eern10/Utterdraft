@@ -22,6 +22,8 @@ download() {
 engine_version=1.9.6
 download "$build/engine.tar.gz" "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v$engine_version" 7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
 download "$build/model.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
+download "$build/vad.bin" https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987
+download "$build/silero-vad-LICENSE.txt" https://raw.githubusercontent.com/snakers4/silero-vad/master/LICENSE 2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b
 [[ -d "$build/whisper.cpp-$engine_version" ]] || tar -xzf "$build/engine.tar.gz" -C "$build"
 engine_src="$build/whisper.cpp-$engine_version"
 cmake -S "$engine_src" -B "$build/build" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release \
@@ -41,6 +43,8 @@ cp "$project/Resources/Info.plist" "$bundle/"
 cp "$project"/Resources/*-LICENSE.txt "$bundle/Resources/"
 cp "$engine_src/samples/jfk.wav" "$bundle/Resources/Sample.wav"
 cp "$build/model.bin" "$bundle/Resources/ggml-base-q5_1.bin"
+cp "$build/vad.bin" "$bundle/Resources/ggml-silero-v6.2.0.bin"
+cp "$build/silero-vad-LICENSE.txt" "$bundle/Resources/Silero-VAD-LICENSE.txt"
 cp "$build/build/bin/whisper-cli" "$bundle/Helpers/"
 touch "$bundle/Resources/SkillType-build"
 xattr -cr "$stage/SkillType.app"

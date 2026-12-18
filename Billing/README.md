@@ -26,3 +26,15 @@ The delivered native client targets macOS on Apple silicon. Windows and iOS clie
 Run `node --test service.test.mjs` for the deterministic provider fixtures. For the speech route test, set TEST_WAV to a recording of “Please send the revised project notes before Friday morning”, plus WHISPER_CLI and WHISPER_MODEL, then run `node --test cloud.test.mjs`. It exercises real recognition with a local writing-service fixture. Merchant-connected and production-inference tests require the services above.
 
 In 1.5, the same private writing service also handles authenticated POST /v1/edits when the user explicitly enables hosted editing. Configure LLM_BASE_URL and LLM_MODEL on the merchant gateway and verify it in staging. The packaged preview uses Apple's available on-device writer for AI Edit.
+
+## Gateway smoke check
+
+Use **Preferences → Backend connection → Check backend** in a gateway-connected
+build, or request GET /healthz on the HTTPS origin. It shows gateway reachability,
+configured billing mode, and whether speech and writing are configured. It does
+not contact providers, expose credentials or paths, or imply a payment or
+inference call will succeed. Use Test Mode for external billing validation.
+
+Run node --test health.test.mjs from Billing to start the real gateway on
+loopback with temporary SQLite and disposable local test keys. It makes no
+merchant calls.
