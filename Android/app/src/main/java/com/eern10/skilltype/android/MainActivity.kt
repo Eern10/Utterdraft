@@ -118,14 +118,14 @@ class MainActivity : Activity() {
     }
 
     private fun history(): List<String> = runCatching {
-        val data = JSONArray(prefs.getString("history", "[]"))
+        val data = JSONArray(prefs.getString("history", "[]") ?: "[]")
         List(data.length()) { data.getString(it) }
     }.getOrDefault(emptyList())
 
     private fun copy(value: String) {
         if (value.isNotBlank()) {
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("SkillType transcript", value))
+            val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+            clipboard.setPrimaryClip(ClipData.newPlainText("SkillType transcript", value))
             message = "Copied."
             refresh()
         }
