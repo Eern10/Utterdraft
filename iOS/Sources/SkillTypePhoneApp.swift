@@ -9,6 +9,7 @@ import UIKit
 
 struct DictationScreen: View {
     @StateObject private var model = Dictation()
+    @StateObject private var history = TranscriptHistory()
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         NavigationStack {
@@ -41,10 +42,14 @@ struct DictationScreen: View {
                         .accessibilityLabel("Transcript")
                     if !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Button("Copy") { UIPasteboard.general.string = model.text }
+                        Button("Save edited copy") { history.save(model.text, locale: model.locale) }
                         ShareLink(item: model.text) { Label("Share", systemImage: "square.and.arrow.up") }
                     }
                 }
+                Section("History") { NavigationLink("Saved transcripts") { HistoryScreen(history: history) }; if let error = history.error { Text(error).foregroundStyle(.red) } }
+                Text("Finished transcripts are saved on this iPhone and may be included in device backups.").font(.footnote).foregroundStyle(.secondary)
             }.navigationTitle("SkillType")
+                .onAppear { model.onFinalTranscript = { text, locale in history.save(text, locale: locale) } }
         }.onChange(of: scenePhase) { _, phase in
             if phase == .background { model.cancel() }
         }
@@ -57,6 +62,7 @@ struct DictationScreen: View {
     @Published var text = ""
     @Published var locale = "en-IN"
     @Published var error: String?
+    var onFinalTranscript: ((String, String) -> Void)?
     @Published private(set) var isPlaying = false
     private var generation = UUID()
     private var recorder: AVAudioRecorder?
@@ -175,6 +181,7 @@ struct DictationScreen: View {
                 guard let self, self.generation == id else { return }
                 if let final, !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     self.text = final
+                    self.onFinalTranscript?(final, selectedLocale)
                     self.cancel()
                 } else if let errorMessage {
                     self.recognitionFailed(errorMessage)
@@ -246,4 +253,75 @@ struct DictationScreen: View {
     }
 
     private func fail(_ message: String) { cancel(); error = message }
+}
+struct TranscriptEntry: Identifiable, Codable {
+    let id: UUID
+    let date: Date
+    let locale: String
+    let text: String
+}
+
+@MainActor final class TranscriptHistory: ObservableObject {
+    @Published private(set) var entries: [TranscriptEntry] = []
+    @Published var error: String?
+    private var fileURL: URL?
+    private var canWrite = false
+    init() {
+        do {
+            let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("SkillType", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("history.json")
+            fileURL = url
+            if FileManager.default.fileExists(atPath: url.path) {
+                entries = try JSONDecoder().decode([TranscriptEntry].self, from: Data(contentsOf: url))
+            }
+            canWrite = true
+        } catch {
+            self.error = "History could not be opened. Existing data was not changed."
+        }
+    }
+    
+    func save(_ text: String, locale: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        commit([TranscriptEntry(id: UUID(), date: Date(), locale: locale, text: text)] + entries)
+    }
+    
+    func delete(_ offsets: IndexSet) {
+        var next = entries
+        next.remove(atOffsets: offsets)
+        commit(next)
+    }
+    
+    private func commit(_ next: [TranscriptEntry]) {
+        guard canWrite, let fileURL else { if error == nil { error = "History is unavailable." }; return }
+        do {
+            let data = try JSONEncoder().encode(next)
+            try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            entries = next
+            error = nil
+        } catch {
+            self.error = "History could not be saved. Please try again."
+        }
+    }
+}
+struct HistoryScreen: View {
+    @ObservedObject var history: TranscriptHistory
+    var body: some View {
+        List {
+            if history.entries.isEmpty && history.error == nil { Text("No saved transcripts yet.").foregroundStyle(.secondary) }
+            ForEach(history.entries) { entry in NavigationLink { HistoryDetail(entry: entry) } label: { VStack(alignment: .leading, spacing: 4) { Text(entry.text).lineLimit(2); Text(entry.date, style: .date).font(.caption).foregroundStyle(.secondary) } } }.onDelete(perform: history.delete)
+            if let error = history.error { Text(error).foregroundStyle(.red) }
+            Text("Saved on this iPhone and may be included in device backups.").font(.footnote).foregroundStyle(.secondary)
+        }.navigationTitle("History")
+    }
+}
+struct HistoryDetail: View {
+    let entry: TranscriptEntry
+    var body: some View {
+        Form {
+            Section("Transcript") { Text(entry.text).textSelection(.enabled) }
+            Section { Button("Copy") { UIPasteboard.general.string = entry.text }; ShareLink(item: entry.text) { Label("Share", systemImage: "square.and.arrow.up") } }
+            Section("Saved") { Text(entry.date, style: .date); Text(entry.locale).font(.caption) }
+        }.navigationTitle("Transcript")
+    }
 }
