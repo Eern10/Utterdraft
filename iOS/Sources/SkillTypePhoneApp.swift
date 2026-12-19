@@ -16,6 +16,8 @@ struct DictationScreen: View {
                 Section("On-device dictation") {
                     Picker("Language", selection: $model.locale) {
                         Text("English (India)").tag("en-IN")
+                        Text("English (US)").tag("en-US")
+                        Text("English (UK)").tag("en-GB")
                         Text("Hindi").tag("hi-IN")
                         Text("Bengali").tag("bn-IN")
                     }.disabled(model.phase != .idle)
@@ -110,18 +112,23 @@ struct DictationScreen: View {
         deactivate()
         phase = .transcribing
         let id = generation
+        let selectedLocale = locale
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         recognition = recognizer.recognitionTask(with: request) { [weak self] result, failure in
             let final = result?.isFinal == true ? result?.bestTranscription.formattedString : nil
-            let failed = failure != nil
+            let errorMessage = failure.map { Self.recognitionMessage(for: $0 as NSError, locale: selectedLocale) }
             Task { @MainActor in
                 guard let self, self.generation == id else { return }
                 if let final, !final.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     self.text = final
                     self.cancel()
-                } else if failed || final != nil { self.fail("No speech could be transcribed. Try a shorter recording.") }
+                } else if let errorMessage {
+                    self.fail(errorMessage)
+                } else if final != nil {
+                    self.fail("No speech detected. Check the microphone and try again.")
+                }
             }
         }
         deadline = Task { [weak self] in
@@ -150,5 +157,28 @@ struct DictationScreen: View {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         activeSession = false
     }
+    nonisolated private static func recognitionMessage(for error: NSError, locale: String) -> String {
+        var current: NSError? = error
+        for _ in 0..<4 {
+            guard let issue = current else { break }
+            if issue.domain == "kLSRErrorDomain", [101, 102].contains(issue.code) {
+                let language = Locale(identifier: "en").localizedString(forIdentifier: locale) ?? locale
+                #if targetEnvironment(simulator)
+                return "The simulator is missing the on-device speech model for \(language). Try another language or test on a physical iPhone."
+                #else
+                return "The on-device speech model for \(language) isn’t available. Try another language."
+                #endif
+            }
+            if issue.domain == "kAFAssistantErrorDomain", issue.code == 1110 {
+                return "No speech detected. Check the microphone and try again."
+            }
+            if issue.domain == "kLSRErrorDomain", issue.code == 201 {
+                return "Speech recognition is disabled. Check your device’s Dictation settings."
+            }
+            current = issue.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return "On-device speech recognition failed. Try again or choose another language."
+    }
+
     private func fail(_ message: String) { cancel(); error = message }
 }
