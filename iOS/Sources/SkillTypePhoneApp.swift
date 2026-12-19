@@ -20,14 +20,18 @@ struct DictationScreen: View {
                         Text("English (UK)").tag("en-GB")
                         Text("Hindi").tag("hi-IN")
                         Text("Bengali").tag("bn-IN")
-                    }.disabled(model.phase != .idle)
+                    }.disabled(model.phase != .idle && model.phase != .ready)
                     switch model.phase {
                     case .idle: Button("Record") { Task { await model.start() } }
-                    case .recording: Button("Stop and transcribe") { model.stop() }
+                    case .recording: Button("Stop recording") { model.stop() }
+                    case .ready:
+                        Button(model.isPlaying ? "Stop preview" : "Play recording") { model.togglePlayback() }
+                        Button("Transcribe on this iPhone") { Task { await model.transcribe() } }
+                        Button("Discard recording", role: .destructive) { model.cancel() }
                     case .preparing: ProgressView("Requesting access")
                     case .transcribing: ProgressView("Transcribing on this iPhone")
                     }
-                    if model.phase != .idle {
+                    if model.phase != .idle && model.phase != .ready {
                         Button("Cancel", role: .cancel) { model.cancel() }
                     }
                     if let error = model.error { Text(error).foregroundStyle(.red) }
@@ -48,13 +52,16 @@ struct DictationScreen: View {
 }
 
 @MainActor final class Dictation: ObservableObject {
-    enum Phase { case idle, preparing, recording, transcribing }
+    enum Phase { case idle, preparing, recording, ready, transcribing }
     @Published var phase: Phase = .idle
     @Published var text = ""
     @Published var locale = "en-IN"
     @Published var error: String?
+    @Published private(set) var isPlaying = false
     private var generation = UUID()
     private var recorder: AVAudioRecorder?
+    private var player: AVAudioPlayer?
+    private var playbackDeadline: Task<Void, Never>?
     private var recognizer: SFSpeechRecognizer?
     private var recognition: SFSpeechRecognitionTask?
     private var audioURL: URL?
@@ -69,17 +76,6 @@ struct DictationScreen: View {
         let microphone = await AVAudioApplication.requestRecordPermission()
         guard id == generation else { return }
         guard microphone else { fail("Allow microphone access in Settings to record."); return }
-        let speech = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-        }
-        guard id == generation else { return }
-        guard speech == .authorized else { fail("Allow Speech Recognition in Settings to transcribe."); return }
-        guard let engine = SFSpeechRecognizer(locale: Locale(identifier: locale)),
-              engine.supportsOnDeviceRecognition, engine.isAvailable else {
-            fail("On-device recognition is unavailable for this language on this iPhone.")
-            return
-        }
-        recognizer = engine
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement)
@@ -105,13 +101,69 @@ struct DictationScreen: View {
     }
 
     func stop() {
-        guard phase == .recording, let url = audioURL, let recognizer else { return }
+        guard phase == .recording, audioURL != nil else { return }
         deadline?.cancel()
         recorder?.stop()
         recorder = nil
         deactivate()
+        phase = .ready
+    }
+
+    func togglePlayback() {
+        guard phase == .ready, let url = audioURL else { return }
+        if isPlaying { stopPlayback(); return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, options: .mixWithOthers)
+            try session.setActive(true)
+            activeSession = true
+            let output = try AVAudioPlayer(contentsOf: url)
+            player = output
+            guard output.play() else { throw CocoaError(.fileReadUnknown) }
+            isPlaying = true
+            error = nil
+            playbackDeadline = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(output.duration))
+                guard !Task.isCancelled else { return }
+                self?.stopPlayback()
+            }
+        } catch {
+            stopPlayback()
+            self.error = "Couldn’t play the recording. Discard this take and record again."
+        }
+    }
+
+    private func stopPlayback() {
+        playbackDeadline?.cancel()
+        playbackDeadline = nil
+        player?.stop()
+        player = nil
+        if isPlaying || phase == .ready { deactivate() }
+        isPlaying = false
+    }
+
+    func transcribe() async {
+        guard phase == .ready, let url = audioURL else { return }
+        stopPlayback()
+        phase = .preparing
+        error = nil
+        let id = UUID()
+        generation = id
+        let speech = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
+        guard id == generation else { return }
+        guard speech == .authorized else {
+            recognitionFailed("Allow Speech Recognition in Settings to transcribe.")
+            return
+        }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: locale)),
+              recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+            recognitionFailed("On-device recognition is unavailable for this language. Try another language without re-recording.")
+            return
+        }
+        self.recognizer = recognizer
         phase = .transcribing
-        let id = generation
         let selectedLocale = locale
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.requiresOnDeviceRecognition = true
@@ -125,20 +177,33 @@ struct DictationScreen: View {
                     self.text = final
                     self.cancel()
                 } else if let errorMessage {
-                    self.fail(errorMessage)
+                    self.recognitionFailed(errorMessage)
                 } else if final != nil {
-                    self.fail("No speech detected. Check the microphone and try again.")
+                    self.recognitionFailed("No speech detected. Play the recording to check the microphone.")
                 }
             }
         }
         deadline = Task { [weak self] in
             try? await Task.sleep(for: .seconds(25))
             guard !Task.isCancelled, let self, self.generation == id else { return }
-            self.fail("Transcription timed out. Try again.")
+            self.recognitionFailed("Transcription timed out. Retry this recording.")
         }
     }
 
+    private func recognitionFailed(_ message: String) {
+        generation = UUID()
+        deadline?.cancel()
+        deadline = nil
+        recognition?.cancel()
+        recognition = nil
+        recognizer = nil
+        phase = .ready
+        error = message
+    }
+
     func cancel() {
+        error = nil
+        stopPlayback()
         generation = UUID()
         deadline?.cancel()
         deadline = nil
