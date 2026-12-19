@@ -29,7 +29,7 @@ final class KeyboardViewController: UIInputViewController {
         case .numbers:
             rows = [["1","2","3","4","5","6","7","8","9","0"], ["@","#","$","%","&","-","+","(",")","/"], ["#+=","*",String(UnicodeScalar(34)!),":",";","!","?","⌫"], ["ABC","🌐","space",".","return"]]
         case .symbols:
-            rows = [["[","]","{","}","#","%","^","*","+","="], ["_",String(UnicodeScalar(92)!),"|","~","<",">","€","£","","`"], ["123",".",",","?","!",String(UnicodeScalar(39)!),"⌫"], ["ABC","🌐","space",".","return"]]
+            rows = [["[","]","{","}","#","%","^","*","+","="], ["_",String(UnicodeScalar(92)!),"|","~","<",">","€","£","§","`"], ["123",".",",","?","!",String(UnicodeScalar(39)!),"⌫"], ["ABC","🌐","space",".","return"]]
         }
         let stack = UIStackView()
         stack.axis = .vertical
