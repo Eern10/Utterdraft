@@ -258,7 +258,7 @@ struct StudioView: View {
                 }
                 DisclosureGroup("Transcript Review", isExpanded: $showingTranscriptReview) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Review privately on this Mac. Suggestions never replace the saved text until you choose them.")
+                        Text("Uses the local agent and relevant Dictionary terms, never History. Suggestions don’t replace your draft unless you choose them.")
                             .font(.callout).foregroundStyle(Color.muted)
                         Button { app.reviewTranscript(draft) } label: {
                             Label(app.reviewingTranscript ? "Reviewing…" : "Review with AI", systemImage: "sparkles")

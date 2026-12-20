@@ -43,3 +43,64 @@ struct TranscriptReviewProposal: Equatable {
     let candidate: String
     let source: String
 }
+
+
+enum LocalGraphReview {
+    struct Input: Encodable {
+        let transcript: String
+        let source: String
+        let approved: [String: String]
+    }
+    struct Output: Decodable, Sendable {
+        let status: String
+        let candidate: String
+        let terms: Int
+    }
+
+    static func propose(baseline: String, source: String, rules: [String: String]) async -> Output? {
+        let script = Bundle.main.resourceURL?.appendingPathComponent("ReviewAgent/review.py")
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("UtterDraft/ReviewAgent")
+        guard let script, let support else { return nil }
+        let interpreter = support.appendingPathComponent(".venv/bin/python3")
+        let input = Input(transcript: baseline, source: source, approved: rules)
+        return await Task.detached(priority: .userInitiated) {
+            let fm = FileManager.default
+            guard fm.isExecutableFile(atPath: interpreter.path),
+                  fm.isReadableFile(atPath: script.path),
+                  let payload = try? JSONEncoder().encode(input), payload.count < 160_000 else { return nil as Output? }
+            let work = fm.temporaryDirectory.appendingPathComponent("utterdraft-graph-" + UUID().uuidString, isDirectory: true)
+            do {
+                try fm.createDirectory(at: work, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                defer { try? fm.removeItem(at: work) }
+                let inFile = work.appendingPathComponent("request.json")
+                let outFile = work.appendingPathComponent("response.json")
+                try payload.write(to: inFile)
+                guard fm.createFile(atPath: outFile.path, contents: nil, attributes: [.posixPermissions: 0o600])
+                else { return nil }
+                let reader = try FileHandle(forReadingFrom: inFile)
+                let writer = try FileHandle(forWritingTo: outFile)
+                defer { try? reader.close(); try? writer.close() }
+                let process = Process()
+                process.executableURL = interpreter
+                process.arguments = ["-I", script.path]
+                process.standardInput = reader
+                process.standardOutput = writer
+                process.standardError = FileHandle.nullDevice
+                // No API keys, proxies, or tracing flags are passed from UtterDraft.
+                process.environment = ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "PYTHONNOUSERSITE": "1"]
+                let finished = DispatchSemaphore(value: 0)
+                process.terminationHandler = { _ in finished.signal() }
+                try process.run()
+                if finished.wait(timeout: .now() + 58) == .timedOut {
+                    if process.isRunning { process.terminate() }
+                    return nil
+                }
+                guard process.terminationStatus == 0 else { return nil }
+                let data = try Data(contentsOf: outFile)
+                guard data.count < 64_000 else { return nil }
+                return try JSONDecoder().decode(Output.self, from: data)
+            } catch { return nil }
+        }.value
+    }
+}
