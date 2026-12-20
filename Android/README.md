@@ -1,12 +1,12 @@
-# SkillType for Android
+# UtterDraft for Android
 
 A separate native Kotlin Android project. The macOS and iPhone projects are unchanged.
 
 ## v0.2
 
-The Android UI follows the iPhone design: a skippable SkillType launch animation, branded Home, corner sun/moon switch, and Home, History, Meetings and Tools tabs. It includes in-app on-device dictation, copying and local transcript history, saved local notes, a scratchpad, a text-only Dictionary and Snippets, appearance options, a whitespace transform preview, and saved-transcript counts.
+The Android UI follows the iPhone design: a skippable UtterDraft launch animation, branded Home, corner sun/moon switch, and Home, History, Meetings and Tools tabs. It includes in-app on-device dictation, copying and local transcript history, saved local notes, a scratchpad, a text-only Dictionary and Snippets, appearance options, a whitespace transform preview, and saved-transcript counts.
 
-Calendar sync, live meeting capture, the system keyboard, and recognition vocabulary integration are not implemented in this Android build. The phone must support on-device recognition for its selected language. There is no online recognizer fallback, and SkillType does not retain microphone audio.
+Calendar sync, live meeting capture, the system keyboard, and recognition vocabulary integration are not implemented in this Android build. The phone must support on-device recognition for its selected language. There is no online recognizer fallback, and UtterDraft does not retain microphone audio.
 
 ## Build and test
 
