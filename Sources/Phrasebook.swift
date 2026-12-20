@@ -13,7 +13,7 @@ struct Phrasebook: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 SmallLabel(text: "Voice snippets")
-                Text("Say “insert” followed by a snippet name as its own dictation. SkillType inserts the full saved text, including line breaks.")
+                Text("Say “insert” followed by a snippet name as its own dictation. UtterDraft inserts the full saved text, including line breaks.")
                     .foregroundStyle(Color.muted)
                 TextField("Snippet name, e.g. my signature", text: $name)
                 TextField("Text to insert", text: $expansion, axis: .vertical).lineLimit(2...6)
@@ -33,7 +33,7 @@ struct Phrasebook: View {
                 }
                 Divider()
                 SmallLabel(text: "Personal spellings")
-                Text("Teach SkillType how to write a name or a technical term.").foregroundStyle(Color.muted)
+                Text("Teach UtterDraft how to write a name or a technical term.").foregroundStyle(Color.muted)
                 Picker("Apply in",selection:$locale) {
                     Text("All languages").tag("*")
                     ForEach(LanguageChoice.all.filter { $0.id != "auto" }) { Text($0.name).tag($0.id) }
