@@ -18,6 +18,15 @@ A native voice workspace for **recording, reviewing, and reusing speech**. This 
 | [iPhone app](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS/Sources) | [iOS project guide](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS) | Recording, playback, transcript review and sharing; typing keyboard |
 | [Android app](https://github.com/Eern10/skilltype/tree/android-mvp/Android/app/src/main) | [Android project guide](https://github.com/Eern10/skilltype/tree/android-mvp/Android) | In-app dictation, local transcript history and saved tool entries |
 
+## Tech stack
+
+| Layer | Technologies | What they do |
+| --- | --- | --- |
+| Mac | ![macOS](https://img.shields.io/badge/macOS-233B37?style=flat-square&logo=apple&logoColor=white) ![Swift / SwiftUI](https://img.shields.io/badge/Swift%20%2F%20SwiftUI-B23E26?style=flat-square&logo=swift&logoColor=white) ![whisper.cpp](https://img.shields.io/badge/whisper.cpp-146547?style=flat-square) ![CMake](https://img.shields.io/badge/CMake-23568C?style=flat-square&logo=cmake&logoColor=white) | Native UI with AppKit integration; bundled Whisper Base model for local speech recognition. |
+| iPhone | ![iOS](https://img.shields.io/badge/iOS-233B37?style=flat-square&logo=apple&logoColor=white) ![Swift / SwiftUI](https://img.shields.io/badge/Swift%20%2F%20SwiftUI-B23E26?style=flat-square&logo=swift&logoColor=white) ![Xcode](https://img.shields.io/badge/Xcode-155EA6?style=flat-square&logo=xcode&logoColor=white) | AVFoundation for recording and playback; Apple Speech for on-device dictation; UIKit for the typing keyboard. |
+| Android | ![Android SDK](https://img.shields.io/badge/Android%20SDK-146547?style=flat-square&logo=android&logoColor=white) ![Kotlin](https://img.shields.io/badge/Kotlin-6538C8?style=flat-square&logo=kotlin&logoColor=white) ![Gradle](https://img.shields.io/badge/Gradle-164852?style=flat-square&logo=gradle&logoColor=white) | Native Android Views and SpeechRecognizer; SharedPreferences for local storage. |
+| Backend prototype | ![Node.js](https://img.shields.io/badge/Node.js-2D6533?style=flat-square&logo=nodedotjs&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-155B83?style=flat-square&logo=sqlite&logoColor=white) | Optional speech and billing gateway in the source. This is not a claim of a live deployment or live payments. |
+
 **[See the iPhone demo](https://github.com/Eern10/Eern10/blob/main/SKILLTYPE.md#iphone-demo)** for Simulator screenshots of Home and Dictation.
 
 **Release status:** Development builds. Mobile speech recognition depends on the device and installed language support. Meeting links and calendars do not imply live call recording.
