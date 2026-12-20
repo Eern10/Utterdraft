@@ -22,6 +22,42 @@ private enum PhonePalette {
     static let night = Color(red: 0.051, green: 0.098, blue: 0.094)
 }
 
+private enum QuietSignalPalette {
+    static let paper = Color(red: 0.957, green: 0.953, blue: 0.929)
+    static let night = Color(red: 0.063, green: 0.110, blue: 0.098)
+    static let cream = Color(red: 1, green: 0.992, blue: 0.969)
+    static let nightCard = Color(red: 0.094, green: 0.165, blue: 0.141)
+    static let ink = Color(red: 0.075, green: 0.165, blue: 0.129)
+    static let lime = Color(red: 0.839, green: 0.992, blue: 0.714)
+    static let console = LinearGradient(
+        colors: [Color(red: 0.055, green: 0.165, blue: 0.137), Color(red: 0.141, green: 0.392, blue: 0.298)],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
+}
+
+private struct QuietWaveform: View {
+    let level: CGFloat?
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let bars: [CGFloat] = [5, 9, 15, 11, 22, 14, 28, 38, 21, 50, 30, 44, 19, 34, 27, 16, 24, 11, 15, 6, 4]
+    private var strength: CGFloat { active ? (reduceMotion ? 0.4 : (level ?? 0)) : 0 }
+    var body: some View {
+        GeometryReader { proxy in
+            let width = min(7, proxy.size.width / 40)
+            HStack(spacing: width * 0.8) {
+                ForEach(bars.indices, id: \.self) { index in
+                    Capsule()
+                        .fill(QuietSignalPalette.lime.opacity((7...13).contains(index) ? 1 : 0.5))
+                        .frame(width: width, height: level == nil ? bars[index] : max(4, bars[index] * (0.13 + strength * 0.87)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(height: 64)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct SkillTypeMark: View {
     var body: some View {
         ZStack {
@@ -98,8 +134,8 @@ struct SkillTypeHome: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
-    private var surface: Color { scheme == .dark ? PhonePalette.night : PhonePalette.paper }
-    private var cardSurface: Color { scheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white }
+    private var surface: Color { scheme == .dark ? QuietSignalPalette.night : QuietSignalPalette.paper }
+    private var cardSurface: Color { scheme == .dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream }
     private var accent: Color { scheme == .dark ? PhonePalette.mint : PhonePalette.teal }
     private var showIntro: Bool { !launchFinished && !reduceMotion }
 
@@ -136,40 +172,54 @@ struct SkillTypeHome: View {
 
     private var home: some View {
         page {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 SkillTypeMark()
                 Text("SkillType").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 themeToggle
             }
-            VStack(alignment: .leading, spacing: 13) {
-                Text("ON-DEVICE DICTATION")
-                    .font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(PhonePalette.mint)
-                Text("Say it.\nMake it yours.")
-                    .font(.largeTitle.bold()).foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Turn a quick thought into editable text.")
-                    .font(.subheadline).foregroundStyle(PhonePalette.mint)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("VOICE WORKSPACE").font(.caption.weight(.bold)).tracking(1.3).foregroundStyle(accent)
+                Text("Say it. Make it yours.").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                Text("From a quick thought to text you can use.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text("VOICE CAPTURE").tracking(1.2)
+                        Spacer(minLength: 8)
+                        Text("ON DEVICE").padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(.white.opacity(0.12), in: Capsule())
+                    }
+                    Text("ON-DEVICE VOICE CAPTURE").tracking(0.5)
+                }
+                .font(.caption.weight(.bold)).foregroundStyle(QuietSignalPalette.lime)
+                QuietWaveform(level: nil, active: false)
                 NavigationLink {
                     DictationScreen(history: history, tools: tools)
                 } label: {
-                    Text("Start dictation").font(.headline)
+                    Label("Start dictation", systemImage: "arrow.right")
+                        .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .foregroundStyle(PhonePalette.ink)
-                        .background(PhonePalette.mint, in: RoundedRectangle(cornerRadius: 17))
+                        .foregroundStyle(QuietSignalPalette.ink)
+                        .background(QuietSignalPalette.lime, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 5)
+                .accessibilityIdentifier("skilltype.dictation.open")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(PhonePalette.ink, in: RoundedRectangle(cornerRadius: 24))
+            .padding(19)
+            .background(QuietSignalPalette.console, in: RoundedRectangle(cornerRadius: 24))
             VStack(alignment: .leading, spacing: 10) {
-                Text("Quick tools").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text("Quick tools").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("All tools") { tab = .tools }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
                 notetaker
                 scratchpad
                 Button { tab = .history } label: {
-                    feature("Recent transcripts", "Open History to review your saved text.", emphasized: true)
+                    feature("Recent transcripts", "View history", emphasized: false)
                 }
                 .buttonStyle(.plain)
             }
@@ -239,10 +289,10 @@ struct SkillTypeHome: View {
 
     private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 21, content: content)
+            VStack(alignment: .leading, spacing: 15, content: content)
                 .frame(maxWidth: 500)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
         }
         .background(surface.ignoresSafeArea())
@@ -298,66 +348,74 @@ struct DictationScreen: View {
     @State private var noteSaved = false
     @AppStorage("skilltype.transcriptStyle") private var transcriptStyle = "Original"
     @Environment(\.scenePhase) private var scenePhase
+    @State private var confirmDiscard = false
+    @Environment(\.colorScheme) private var scheme
+    private var dark: Bool { scheme == .dark }
+    private var card: Color { dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream }
+    private var capturing: Bool { model.phase == .recording || model.phase == .paused }
+    private var hasText: Bool { !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var headline: String {
+        switch model.phase {
+        case .idle: return hasText ? "Review transcript" : "Ready to record"
+        case .preparing: return "Getting ready"
+        case .recording: return "Recording"
+        case .paused: return "Recording paused"
+        case .ready: return "Recording ready"
+        case .transcribing: return "Transcribing"
+        }
+    }
+
     var body: some View {
-            Form {
-                Section(noteMode ? "Short meeting clip" : "On-device dictation") {
-                    Picker("Language", selection: $model.locale) {
-                        Text("English (India)").tag("en-IN")
-                        Text("English (US)").tag("en-US")
-                        Text("English (UK)").tag("en-GB")
-                        Text("Hindi").tag("hi-IN")
-                        Text("Bengali").tag("bn-IN")
-                    }.disabled(model.phase != .idle && model.phase != .ready)
-                    switch model.phase {
-                    case .idle: Button("Record") { Task { await model.start() } }
-                    case .recording: Button("Stop recording") { model.stop() }
-                    case .ready:
-                        Button(model.isPlaying ? "Stop preview" : "Play recording") { model.togglePlayback() }
-                        Button("Transcribe on this iPhone") { Task { await model.transcribe() } }
-                        Button("Discard recording", role: .destructive) { model.cancel() }
-                    case .preparing: ProgressView("Requesting access")
-                    case .transcribing: ProgressView("Transcribing on this iPhone")
-                    }
-                    if model.phase != .idle && model.phase != .ready {
-                        Button("Cancel", role: .cancel) { model.cancel() }
-                    }
-                    if let error = model.error { Text(error).foregroundStyle(.red) }
-                }
-                Section("Transcript") {
-                    TextEditor(text: $model.text).frame(minHeight: 140)
-                        .accessibilityLabel("Transcript")
-                    if !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Button("Copy") { UIPasteboard.general.string = model.text }
-                        if noteMode {
-                            Button(noteSaved ? "Save another note" : "Save as meeting note") {
-                                noteTitle = ""
-                                saveNoteSheet = true
-                            }
-                        } else {
-                            Button("Save edited copy") { history.save(model.text, locale: model.locale) }
-                        }
-                        if transcriptStyle != "Original" {
-                            Button("Apply selected style") { model.text = PhoneTextTransform.clean(model.text, singleLine: transcriptStyle == "Single line") }
-                        }
-                        NavigationLink("Preview a transform") {
-                            TransformScreen(source: model.text) { model.text = $0 }
-                        }
-                        if !tools.dictionary.isEmpty {
-                            Button("Apply dictionary corrections") { model.text = tools.apply(to: model.text) }
-                        }
-                        ShareLink(item: model.text) { Label("Share", systemImage: "square.and.arrow.up") }
-                    }
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(noteMode ? "MEETING CLIP" : "ON-DEVICE DICTATION")
+                    .font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(dark ? QuietSignalPalette.lime : PhonePalette.teal)
+                Text(headline).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 if noteMode {
-                    if noteSaved { Label("Saved to Notetaker", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
-                    Text("Record only with everyone’s consent. Clips stop after about 55 seconds. Nothing is saved as a note until you choose Save as meeting note.").font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    Section("History") { NavigationLink("Saved transcripts") { HistoryScreen(history: history) }; if let error = history.error { Text(error).foregroundStyle(.red) } }
-                    Text("Finished transcripts are saved on this iPhone and may be included in device backups.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Record only with everyone’s consent. Clips are limited to about 55 seconds.")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
+                if capturing || !hasText || model.phase != .idle || model.error != nil { capturePanel }
+                if !capturing {
+                    if model.phase == .idle && hasText { transcriptPanel }
+                    if model.phase == .idle && !noteMode {
+                        NavigationLink("Saved transcripts") { HistoryScreen(history: history) }
+                            .frame(minHeight: 44)
+                        if let error = history.error { Text(error).font(.footnote).foregroundStyle(.red) }
+                    }
+                }
+                if noteMode && noteSaved { Label("Saved to Notetaker", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
             }
-            .navigationTitle(noteMode ? "Record a clip" : "Dictation")
-            .toolbar(.visible, for: .navigationBar)
+            .frame(maxWidth: 500, alignment: .leading)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+        }
+        .background((dark ? QuietSignalPalette.night : QuietSignalPalette.paper).ignoresSafeArea())
+        .navigationTitle(noteMode ? "Record a clip" : "Dictation")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar(capturing ? .hidden : .visible, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if capturing {
+                VStack(spacing: 6) {
+                    captureButton("Stop recording", icon: "stop.fill", primary: true) { model.stop() }
+                    captureButton(model.phase == .paused ? "Resume recording" : "Pause recording",
+                                  icon: model.phase == .paused ? "play.fill" : "pause.fill") {
+                        if model.phase == .paused { model.resume() } else { model.pause() }
+                    }
+                }
+                .frame(maxWidth: 500)
+                .padding(.horizontal, 20).padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background((dark ? QuietSignalPalette.night : QuietSignalPalette.paper).ignoresSafeArea(edges: .bottom))
+            }
+        }
+        .confirmationDialog("Discard this recording?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Discard recording", role: .destructive) { model.cancel() }
+            Button("Keep recording", role: .cancel) {}
+        } message: {
+            Text("This removes only the current audio take. Your saved transcripts and notes won’t change.")
+        }
             .sheet(isPresented: $saveNoteSheet) {
                 NavigationStack {
                     Form {
@@ -386,22 +444,154 @@ struct DictationScreen: View {
                 model.onFinalTranscript = noteMode ? nil : { text, locale in history.save(text, locale: locale) }
             }
             .onDisappear {
-                if model.phase == .preparing || model.phase == .recording || model.phase == .transcribing { model.cancel() }
+                model.leaveScreen()
             }
             .onChange(of: scenePhase) { _, phase in
-            if phase == .background { model.cancel() }
+            if phase == .background { model.suspendForBackground() }
         }
     }
+
+    private var capturePanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if capturing || model.phase == .ready {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(model.phase == .recording ? "Mic active" : model.phase == .paused ? "Paused" : "Mic off",
+                          systemImage: model.phase == .recording ? "mic.fill" : "mic.slash")
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .foregroundStyle(QuietSignalPalette.lime)
+                        .background(.black.opacity(0.24), in: Capsule())
+                    Text(model.takeClock).font(.system(.largeTitle, design: .monospaced, weight: .bold))
+                        .monospacedDigit().foregroundStyle(.white)
+                        .accessibilityLabel("Elapsed time").accessibilityValue(model.takeClock)
+                    QuietWaveform(level: model.level, active: model.phase == .recording)
+                    Text(model.localeName).font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(18)
+                .background(QuietSignalPalette.console, in: RoundedRectangle(cornerRadius: 22))
+            }
+            if model.phase == .idle || model.phase == .ready { languagePicker }
+            switch model.phase {
+            case .idle:
+                captureButton("Record", icon: "mic.fill", primary: true) { Task { await model.start() } }
+            case .preparing:
+                ProgressView(model.hasTake ? "Requesting Speech Recognition access" : "Requesting microphone access")
+            case .recording:
+                Text("Speak naturally. Stop when you’re ready to listen back.").font(.subheadline).foregroundStyle(.secondary)
+            case .paused:
+                Text("The microphone is paused. You can resume this take or stop.").font(.subheadline).foregroundStyle(.secondary)
+            case .ready:
+                Text("Listen back before you transcribe.").font(.subheadline).foregroundStyle(.secondary)
+                captureButton(model.isPlaying ? "Stop preview" : "Play recording", icon: model.isPlaying ? "stop.fill" : "play.fill") { model.togglePlayback() }
+                captureButton(model.needsRetry ? "Retry transcription" : "Transcribe on this iPhone", icon: "text.alignleft", primary: true) {
+                    Task { await model.transcribe() }
+                }
+                Button("Discard recording", role: .destructive) { confirmDiscard = true }
+                    .frame(minHeight: 44)
+            case .transcribing:
+                ProgressView("Transcribing on this iPhone")
+            }
+            if model.phase == .preparing || model.phase == .transcribing {
+                Button("Cancel", role: .cancel) { model.cancelProcessing() }.frame(minHeight: 44)
+            }
+            if let error = model.error {
+                Label(error, systemImage: "exclamationmark.circle")
+                    .font(.subheadline).foregroundStyle(.primary).padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(card, in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    private var languagePicker: some View {
+        Picker("Speech language", selection: $model.locale) {
+            Text("English (India)").tag("en-IN")
+            Text("English (US)").tag("en-US")
+            Text("English (UK)").tag("en-GB")
+            Text("Hindi").tag("hi-IN")
+            Text("Bengali").tag("bn-IN")
+        }.pickerStyle(.menu)
+            .frame(minHeight: 44)
+            .accessibilityLabel("Speech language")
+    }
+
+    private func captureButton(_ title: String, icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon).font(.headline)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .foregroundStyle(primary ? QuietSignalPalette.ink : (dark ? QuietSignalPalette.lime : PhonePalette.teal))
+                .background(primary ? QuietSignalPalette.lime : card, in: RoundedRectangle(cornerRadius: 16))
+        }.buttonStyle(.plain).accessibilityIdentifier("skilltype.action." + icon)
+    }
+
+    private var transcriptPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("EDITABLE DRAFT").font(.caption.weight(.bold)).tracking(1.2)
+            TextEditor(text: $model.text).frame(minHeight: 140)
+                .scrollContentBackground(.hidden).accessibilityLabel("Transcript")
+            HStack(spacing: 20) {
+                Button("Copy") { UIPasteboard.general.string = model.text }.frame(minHeight: 44)
+                ShareLink(item: model.text) { Label("Share", systemImage: "square.and.arrow.up") }.frame(minHeight: 44)
+            }
+            if noteMode {
+                captureButton(noteSaved ? "Save another note" : "Save as meeting note", icon: "square.and.pencil", primary: true) {
+                    noteTitle = ""
+                    saveNoteSheet = true
+                }
+            } else {
+                captureButton("Save edited copy", icon: "checkmark", primary: true) { history.save(model.text, locale: model.locale) }
+                captureButton("Record again", icon: "mic.fill") { Task { await model.start() } }
+                Text("Finished transcripts are saved on this iPhone and may be included in device backups.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if transcriptStyle != "Original" {
+                Button("Apply selected style") { model.text = PhoneTextTransform.clean(model.text, singleLine: transcriptStyle == "Single line") }
+                    .frame(minHeight: 44)
+            }
+            NavigationLink("Preview a transform") { TransformScreen(source: model.text) { model.text = $0 } }.frame(minHeight: 44)
+            if !tools.dictionary.isEmpty {
+                Button("Apply dictionary corrections") { model.text = tools.apply(to: model.text) }.frame(minHeight: 44)
+            }
+        }
+        .padding(16)
+        .background(card, in: RoundedRectangle(cornerRadius: 20))
+        .safeAreaPadding(.bottom, 4)
+    }
+
 }
 
 @MainActor final class Dictation: ObservableObject {
-    enum Phase { case idle, preparing, recording, ready, transcribing }
+    enum Phase { case idle, preparing, recording, paused, ready, transcribing }
     @Published var phase: Phase = .idle
     @Published var text = ""
     @Published var locale = "en-IN"
     @Published var error: String?
     var onFinalTranscript: ((String, String) -> Void)?
     @Published private(set) var isPlaying = false
+    @Published private(set) var seconds: Double = 0
+    @Published private(set) var level: CGFloat = 0
+    @Published private(set) var needsRetry = false
+    var hasTake: Bool { audioURL != nil }
+    var takeClock: String {
+        let whole = Int(seconds)
+        return String(format: "%02d:%02d", whole / 60, whole % 60)
+    }
+    var localeName: String {
+        switch locale {
+        case "en-IN": return "English (India)"
+        case "en-US": return "English (US)"
+        case "en-GB": return "English (UK)"
+        case "hi-IN": return "Hindi"
+        case "bn-IN": return "Bengali"
+        default: return locale
+        }
+    }
+    private let captureLimit: Double = 55
+    private var captured: Double = 0
+    private var captureStarted: TimeInterval?
+    private var meterTask: Task<Void, Never>?
     private var generation = UUID()
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
@@ -434,23 +624,111 @@ struct DictationScreen: View {
                 AVLinearPCMBitDepthKey: 16
             ])
             recorder = r
-            guard r.record(forDuration: 55) else { fail("The microphone could not start."); return }
-            phase = .recording
-            deadline = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(54))
-                guard !Task.isCancelled, let self, self.generation == id else { return }
-                self.stop()
+            r.isMeteringEnabled = true
+            guard r.prepareToRecord(), r.record(forDuration: captureLimit) else {
+                fail("The microphone could not start.")
+                return
             }
+            captured = 0
+            seconds = 0
+            needsRetry = false
+            beginCapture()
         } catch { fail("The microphone could not start.") }
     }
 
+    private func updateDuration() {
+        if let captureStarted {
+            seconds = min(captureLimit, captured + (ProcessInfo.processInfo.systemUptime - captureStarted))
+        }
+    }
+
+    private func beginCapture() {
+        phase = .recording
+        captureStarted = ProcessInfo.processInfo.systemUptime
+        meterTask?.cancel()
+        meterTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.phase == .recording, let recorder = self.recorder else { return }
+                self.updateDuration()
+                guard recorder.isRecording, self.seconds < self.captureLimit else { self.stop(); return }
+                recorder.updateMeters()
+                self.level = CGFloat(max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 58) / 52)))
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
+    }
+
+    private func freezeCapture() {
+        updateDuration()
+        captured = seconds
+        captureStarted = nil
+        level = 0
+        meterTask?.cancel()
+        meterTask = nil
+    }
+
+    func pause() {
+        guard phase == .recording else { return }
+        recorder?.pause()
+        freezeCapture()
+        deactivate()
+        phase = .paused
+    }
+
+    func resume() {
+        guard phase == .paused, let recorder else { return }
+        let remaining = captureLimit - captured
+        guard remaining >= 0.25 else { stop(); return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement)
+            try session.setActive(true)
+            activeSession = true
+            guard recorder.record(forDuration: remaining) else {
+                stop()
+                self.error = "Couldn’t resume. The part you recorded is still available."
+                return
+            }
+            error = nil
+            beginCapture()
+        } catch {
+            stop()
+            self.error = "Couldn’t resume. The part you recorded is still available."
+        }
+    }
+
     func stop() {
-        guard phase == .recording, audioURL != nil else { return }
-        deadline?.cancel()
+        guard (phase == .recording || phase == .paused), audioURL != nil else { return }
+        freezeCapture()
         recorder?.stop()
         recorder = nil
         deactivate()
         phase = .ready
+    }
+
+    func cancelProcessing() {
+        if audioURL != nil && (phase == .preparing || phase == .transcribing) {
+            generation = UUID()
+            deadline?.cancel()
+            deadline = nil
+            recognition?.cancel()
+            recognition = nil
+            recognizer = nil
+            phase = .ready
+            error = nil
+        } else if phase == .preparing {
+            cancel()
+        }
+    }
+
+    func suspendForBackground() {
+        if phase == .recording || phase == .paused { stop() }
+        if phase == .preparing || phase == .transcribing { cancelProcessing() }
+        if isPlaying { stopPlayback() }
+    }
+
+    func leaveScreen() {
+        if phase != .idle { cancel() }
     }
 
     func togglePlayback() {
@@ -543,10 +821,13 @@ struct DictationScreen: View {
         recognition = nil
         recognizer = nil
         phase = .ready
+        needsRetry = true
         error = message
     }
 
     func cancel() {
+        freezeCapture()
+        needsRetry = false
         error = nil
         stopPlayback()
         generation = UUID()
@@ -651,13 +932,42 @@ struct TranscriptEntry: Identifiable, Codable {
 }
 struct HistoryScreen: View {
     @ObservedObject var history: TranscriptHistory
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
+        let dark = scheme == .dark
+        let paper = dark ? QuietSignalPalette.night : QuietSignalPalette.paper
+        let card = dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream
+        let accent = dark ? QuietSignalPalette.lime : PhonePalette.teal
         List {
-            if history.entries.isEmpty && history.error == nil { Text("No saved transcripts yet.").foregroundStyle(.secondary) }
-            ForEach(history.entries) { entry in NavigationLink { HistoryDetail(entry: entry) } label: { VStack(alignment: .leading, spacing: 4) { Text(entry.text).lineLimit(2); Text(entry.date, style: .date).font(.caption).foregroundStyle(.secondary) } } }.onDelete(perform: history.delete)
-            if let error = history.error { Text(error).foregroundStyle(.red) }
-            Text("Saved on this iPhone and may be included in device backups.").font(.footnote).foregroundStyle(.secondary)
-        }.navigationTitle("History").toolbar(.visible, for: .navigationBar)
+            VStack(alignment: .leading, spacing: 7) {
+                Text("SAVED ON THIS IPHONE").font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(accent)
+                Text("History").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                Text("Find earlier dictation without starting over.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Section {
+                if history.entries.isEmpty && history.error == nil {
+                    Label("No saved transcripts yet.", systemImage: "waveform").foregroundStyle(.secondary)
+                        .listRowBackground(card)
+                }
+                ForEach(history.entries) { entry in
+                    NavigationLink { HistoryDetail(entry: entry) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(entry.text).font(.body.weight(.medium)).lineLimit(2)
+                            Text(entry.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                        }.padding(.vertical, 5)
+                    }.listRowBackground(card)
+                }.onDelete(perform: history.delete)
+                if let error = history.error { Text(error).foregroundStyle(.red).listRowBackground(card) }
+            } footer: {
+                Text("Saved on this iPhone and may be included in device backups.").font(.footnote)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(paper.ignoresSafeArea())
+        .navigationTitle("History").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 }
 struct HistoryDetail: View {
@@ -980,27 +1290,41 @@ struct NotetakerHome: View {
     @ObservedObject var history: TranscriptHistory
     @ObservedObject var tools: WritingTools
     var meetingsTab = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let dark = scheme == .dark
+        let card = dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream
         List {
-            if meetingsTab { PhoneCalendarSection() }
+            if meetingsTab {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("NOTETAKER").font(.caption.weight(.bold)).tracking(1.2)
+                        .foregroundStyle(dark ? QuietSignalPalette.lime : PhonePalette.teal)
+                    Text("Meetings").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Text("Meeting notes and calendar in one place.").font(.subheadline).foregroundStyle(.secondary)
+                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                PhoneCalendarSection()
+            }
             Section("New meeting note") {
                 NavigationLink {
                     DictationScreen(history: history, tools: tools, noteMode: true)
                 } label: {
                     Label("Record a short meeting clip", systemImage: "mic")
-                }
+                }.listRowBackground(card)
                 NavigationLink {
                     WritingLibrary(tools: tools, kind: .notes)
                 } label: {
                     Label("Write or browse notes", systemImage: "note.text")
-                }
+                }.listRowBackground(card)
             }
             Section {
                 Text("Record only with everyone’s consent. SkillType records in the foreground only and uses on-device transcription.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background((dark ? QuietSignalPalette.night : QuietSignalPalette.paper).ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(meetingsTab ? "Meetings" : "Notetaker")
         .toolbar(.visible, for: .navigationBar)
     }
