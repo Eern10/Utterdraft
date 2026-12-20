@@ -239,7 +239,7 @@ class MainActivity : Activity() {
     private fun home() {
         val header=row()
         header.addView(mark())
-        header.addView(text("SkillType",23f,bold=true).apply { isAccessibilityHeading=true },
+        header.addView(text("UtterDraft",23f,bold=true).apply { isAccessibilityHeading=true },
             LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin=dp(12) })
         header.addView(pill(if(dark) "☀" else "☾",card,accent,44) {
             prefs.edit().putString("appearance",if(dark) "Light" else "Dark").remove("dark").apply(); show()
@@ -425,7 +425,7 @@ class MainActivity : Activity() {
     }
 
     private fun style() {
-        heading("Style","Choose how SkillType looks on this phone.")
+        heading("Style","Choose how UtterDraft looks on this phone.")
         listOf("Light","Dark","System").forEach { mode ->
             val current=prefs.getString("appearance",if(prefs.contains("dark")) if(dark) "Dark" else "Light" else "System")
             feature(mode,if(mode==current) "Selected" else "Switch to $mode",mode==current) {
@@ -510,7 +510,7 @@ class MainActivity : Activity() {
         center.addView(glow,FrameLayout.LayoutParams(dp(230),dp(230),Gravity.CENTER))
         val lockup=column().apply {
             gravity=Gravity.CENTER; importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            addView(mark(63)); addView(text("SkillType",34f,Color.WHITE,true))
+            addView(mark(63)); addView(text("UtterDraft",34f,Color.WHITE,true))
         }
         center.addView(lockup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
         layer.addView(center,FrameLayout.LayoutParams(-1,-1))
@@ -545,7 +545,7 @@ class MainActivity : Activity() {
     private fun copy(value: String) {
         if (value.isNotBlank()) {
             val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-            clipboard.setPrimaryClip(ClipData.newPlainText("SkillType transcript", value))
+            clipboard.setPrimaryClip(ClipData.newPlainText("UtterDraft transcript", value))
             message = "Copied."
             refresh()
         }
