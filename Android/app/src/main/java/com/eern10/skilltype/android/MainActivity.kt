@@ -288,6 +288,15 @@ class MainActivity : Activity() {
         }.apply { isEnabled=transcript.isNotBlank() },8)
         refresh()
     }
+    private fun confirmDelete(noun: String, remove: () -> Unit) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Delete $noun?")
+            .setMessage("Only this entry will be removed from the saved list. This can’t be undone.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ -> remove() }
+            .show()
+    }
+
     private fun historyPage() {
         heading("History","Transcripts saved on this phone.")
         val saved=history()
@@ -297,6 +306,12 @@ class MainActivity : Activity() {
                 pad(16,13); background=rounded(card,18)
                 add(text(value,16f).apply { setTextIsSelectable(true) })
                 add(pill("Copy",if(dark) forest else mint,accent) { copy(value); android.widget.Toast.makeText(this@MainActivity,"Copied",0).show() },8)
+                add(pill("Delete transcript", card, ink) {
+                    confirmDelete("transcript") {
+                        prefs.edit().putString("history", JSONArray(history().filterNot { it == value }).toString()).apply()
+                        show()
+                    }
+                }, 4)
             },12)
         }
     }
@@ -347,7 +362,7 @@ class MainActivity : Activity() {
     private fun saveLocalItems(key: String, items: List<LocalNote>) {
         val array = JSONArray()
         items.forEach { array.put(org.json.JSONObject().put("id", it.id).put("body", it.body)) }
-        prefs.edit().putString("${key}_items", array.toString()).apply()
+        prefs.edit().putString("${key}_items", array.toString()).remove(key).apply()
     }
 
     private fun notesEditor(title: String, detail: String, key: String,
@@ -389,7 +404,16 @@ class MainActivity : Activity() {
             android.widget.Toast.makeText(this, "Saved on this device", 0).show()
             show()
         }, 10)
-        if (draft.id != null) content.add(pill("New $noun", card, ink) { open(null) }, 8)
+        draft.id?.let { id ->
+            content.add(pill("Delete $noun", card, ink) {
+                confirmDelete(noun) {
+                    saveLocalItems(key, notesList(key).filterNot { it.id == id })
+                    draft.id = null; draft.body = ""
+                    show()
+                }
+            }, 8)
+            content.add(pill("New $noun", card, ink) { open(null) }, 8)
+        }
         content.add(pill("Copy", card, ink) { if (draft.body.isNotBlank()) copy(draft.body) }, 8)
         content.add(text("Saved $plural (${saved.size})", 19f, bold = true), 20)
         if (saved.isEmpty()) content.add(text("Your $plural will appear here.", 15f, muted), 8)
@@ -436,6 +460,16 @@ class MainActivity : Activity() {
                     preview.text = item.body
                     android.app.AlertDialog.Builder(this).setTitle("Saved result").setMessage(item.body)
                         .setNegativeButton("Close", null)
+                        .setNeutralButton("Delete") { _, _ ->
+                            confirmDelete("result") {
+                                saveLocalItems("transforms", notesList("transforms").filterNot { it.id == item.id })
+                                if (result == item.body) {
+                                    result = ""
+                                    preview.text = "No preview yet."
+                                }
+                                renderSaved()
+                            }
+                        }
                         .setPositiveButton("Copy") { _, _ -> copy(item.body) }.show()
                 }, 8)
             }
