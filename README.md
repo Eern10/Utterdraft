@@ -1,18 +1,24 @@
-<img src="docs/showcase/skilltype-header.svg" alt="SkillType · Speak. Edit. Make it yours." width="960" />
+<img src="docs/showcase/skilltype-header.svg" alt="SkillType · From spoken thought to usable text" width="960" />
 
 # SkillType
 
-A voice workspace for **recording, reviewing, and reusing speech**. This repository contains separate native projects for Mac, iPhone, and Android.
+A native voice workspace for **recording, reviewing, and reusing speech**. This repository contains separate projects for Mac, iPhone, and Android.
 
-| Platform | Start here | Current scope |
+<img src="docs/showcase/skilltype-studio.svg" alt="Illustrated Studio workflow: recording waveform, transcript review, and a draft in History" width="960" />
+
+*Product illustration with a sample transcript, not a screenshot.*
+
+**Record → Review → Reuse.** Review the text before moving it into another app. On Mac, the insertion check avoids sending a draft into the wrong field if your focus changes.
+
+<img src="docs/showcase/skilltype-platforms.svg" alt="Three native builds: macOS, iPhone, and Android" width="960" />
+
+| Platform | Project guide | Current scope |
 | --- | --- | --- |
 | macOS | [Build and usage guide](#use-the-three-modes) | Offline dictation, transcript history, phrase replacements, reviewed insertion |
-| iPhone | [iOS project guide](../../tree/ios-mvp/iOS) | Record, play back, review and share transcripts; typing keyboard |
-| Android | [Android project guide](../../tree/android-mvp/Android) | In-app dictation, local history, and saved tool entries |
+| iPhone | [iOS project guide](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS) | Recording, playback, transcript review and sharing; typing keyboard |
+| Android | [Android project guide](https://github.com/Eern10/skilltype/tree/android-mvp/Android) | In-app dictation, local transcript history and saved tool entries |
 
-**Design principle:** Keep the original transcript reviewable and check the destination before inserting text into a different app.
-
-**Release status:** Development builds. Mobile speech recognition depends on the device and installed language support. Meeting links and calendars are not the same as live meeting audio capture.
+**Release status:** Development builds. Mobile speech recognition depends on the device and installed language support. Meeting links and calendars do not imply live call recording.
 
 ---
 
