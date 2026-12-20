@@ -72,8 +72,24 @@ class MainActivity : Activity() {
     }
     @Deprecated("Legacy back preserved for Android 12")
     override fun onBackPressed() {
-        if(page == Page.Home) super.onBackPressed()
-        else go(if(page in listOf(Page.Notes,Page.Scratchpad,Page.Dictionary,Page.Snippets,Page.Style,Page.Transforms,Page.Insights,Page.Keyboard)) Page.Tools else Page.Home)
+        if (page == Page.Home) super.onBackPressed() else go(Page.Home)
+    }
+
+    private var backRegistered = false
+    private val systemBack by lazy { android.window.OnBackInvokedCallback { go(Page.Home) } }
+
+    private fun syncSystemBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val needsCallback = page != Page.Home
+        if (needsCallback == backRegistered) return
+        if (needsCallback) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, systemBack
+            )
+        } else {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBack)
+        }
+        backRegistered = needsCallback
     }
 
     private fun rounded(fill: Int, radius: Int) = GradientDrawable().apply {
@@ -144,6 +160,7 @@ class MainActivity : Activity() {
         show()
     }
     private fun show() {
+        syncSystemBack()
         window.statusBarColor=Color.TRANSPARENT
         window.navigationBarColor=Color.TRANSPARENT
         screen=FrameLayout(this).apply { setBackgroundColor(surface) }
