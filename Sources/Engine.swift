@@ -49,7 +49,7 @@ struct LocalEngine {
         let duration = try inspect(audio)
         guard FileManager.default.isExecutableFile(atPath: executable.path),
               FileManager.default.fileExists(atPath: model.path) else {
-            throw AppIssue("The bundled speech engine is missing. Reopen a complete copy of SkillType.")
+            throw AppIssue("The bundled speech engine is missing. Reopen a complete copy of UtterDraft.")
         }
         let prefix = audio.deletingLastPathComponent().appendingPathComponent("recognition-" + UUID().uuidString)
         let output = prefix.appendingPathExtension("txt")
