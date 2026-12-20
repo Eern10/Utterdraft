@@ -14,3 +14,11 @@ This is separate from MCP connector setup inside Claude, ChatGPT, or Gemini. Thi
 5. If testing more than one provider, check each separately. Use only synthetic text in the first live test.
 
 API references: [Claude Messages](https://platform.claude.com/docs/en/api/messages), [OpenAI Responses](https://platform.openai.com/docs/api-reference/responses), [Gemini generateContent](https://ai.google.dev/api/generate-content).
+
+## Render Free pilot
+
+1. Sign into Render, link only the private `Eern10/skilltype` repo, and select **New → Blueprint**. Choose `ios-mvp` and Blueprint path `iOS/LiveAI/render.yaml`.
+2. Confirm the preview lists only one **Free** web service, no database, and no automatic deployment. If Render requires billing or offers paid resources, stop instead of accepting them.
+3. Enter your own randomly generated 64-character hex pairing code into `SKILLTYPE_PAIRING_TOKEN` in Render's setup. Don't share the code and don't use an API key as the pairing code.
+4. Verify the service first: `GET /healthz` should return only `{"ok":true}`. A POST to `/v1/ai/generate` without the code should return 401. This works without provider keys.
+5. In Render's **Environment**, set only `ANTHROPIC_API_KEY` and your permitted `ANTHROPIC_MODEL` for the first live test, then redeploy. Provider charges are separate from hosting. If the service has been idle, open its `/healthz` page and wait for a response before sending a sample from the iPhone.
