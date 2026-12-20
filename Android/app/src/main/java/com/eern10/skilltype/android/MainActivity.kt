@@ -205,8 +205,8 @@ class MainActivity : Activity() {
             Page.Tools -> toolsPage()
             Page.Notes -> notesEditor("Notetaker", "Write or paste meeting notes.", "notes")
             Page.Scratchpad -> notesEditor("Scratchpad", "A place for thoughts you want to keep.", "scratchpad")
-            Page.Dictionary -> savedText("Dictionary","Save names and technical terms, one per line. These don’t change speech recognition yet.","dictionary",true)
-            Page.Snippets -> savedText("Snippets","Save reusable text here, then copy it when you need it.","snippets",true)
+            Page.Dictionary -> notesEditor("Dictionary", "Save a name or phrase. Entries don’t change speech recognition yet.", "dictionary", "word", "words", "Name, word or phrase…")
+            Page.Snippets -> notesEditor("Snippets", "Save reusable text and copy it when you need it.", "snippets", "snippet", "snippets", "Write a snippet…")
             Page.Style -> style()
             Page.Transforms -> transforms()
             Page.Insights -> insights()
@@ -330,7 +330,12 @@ class MainActivity : Activity() {
         val stored = prefs.getString("${key}_items", null)
         if (stored == null) {
             val legacy = prefs.getString(key, "").orEmpty()
-            return if (legacy.isBlank()) emptyList() else listOf(LocalNote("original", legacy))
+            if (legacy.isBlank()) return emptyList()
+            return if (key == "dictionary") {
+                legacy.lineSequence().filter { it.isNotBlank() }.mapIndexed { n, line ->
+                    LocalNote("original-$n", line)
+                }.toList()
+            } else listOf(LocalNote("original", legacy))
         }
         val array = JSONArray(stored)
         return (0 until array.length()).map { index ->
@@ -339,12 +344,19 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun notesEditor(title: String, detail: String, key: String) {
+    private fun saveLocalItems(key: String, items: List<LocalNote>) {
+        val array = JSONArray()
+        items.forEach { array.put(org.json.JSONObject().put("id", it.id).put("body", it.body)) }
+        prefs.edit().putString("${key}_items", array.toString()).apply()
+    }
+
+    private fun notesEditor(title: String, detail: String, key: String,
+        noun: String = "note", plural: String = "notes", placeholder: String = "Write a note…") {
         heading(title, detail)
         val draft = drafts.getOrPut(key) { NoteDraft() }
         val saved = notesList(key)
-        content.add(text(if (draft.id == null) "New note" else "Edit saved note", 17f, bold = true), 15)
-        val edit = editor(draft.body, "Write a note…")
+        content.add(text(if (draft.id == null) "New $noun" else "Edit saved $noun", 17f, bold = true), 15)
+        val edit = editor(draft.body, placeholder)
         edit.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { draft.body = s.toString() }
@@ -360,32 +372,27 @@ class MainActivity : Activity() {
             }
             if (draft.body != original && draft.body.isNotBlank()) {
                 android.app.AlertDialog.Builder(this)
-                    .setMessage("You have unsaved changes to this note.")
+                    .setMessage("You have unsaved changes to this $noun.")
                     .setNegativeButton("Keep editing", null)
                     .setPositiveButton("Discard changes") { _, _ -> replaceDraft() }
                     .show()
             } else replaceDraft()
         }
-        content.add(pill(if (draft.id == null) "Save note" else "Save changes", mint, forest) {
+        content.add(pill(if (draft.id == null) "Save $noun" else "Save changes", mint, forest) {
             if (draft.body.isBlank()) {
-                edit.error = "Write a note first."
+                edit.error = "Add a $noun first."
                 return@pill
             }
             val note = LocalNote(draft.id ?: java.util.UUID.randomUUID().toString(), draft.body)
-            val array = JSONArray()
-            (listOf(note) + saved.filterNot { it.id == note.id }).forEach {
-                array.put(org.json.JSONObject().put("id", it.id).put("body", it.body))
-            }
-            // Keep the original preference intact; v0.4 notes become the first list entry.
-            prefs.edit().putString("${key}_items", array.toString()).apply()
+            saveLocalItems(key, listOf(note) + saved.filterNot { it.id == note.id })
             draft.id = null; draft.body = ""
-            android.widget.Toast.makeText(this, "Note saved on this device", 0).show()
+            android.widget.Toast.makeText(this, "Saved on this device", 0).show()
             show()
         }, 10)
-        if (draft.id != null) content.add(pill("New note", card, ink) { open(null) }, 8)
+        if (draft.id != null) content.add(pill("New $noun", card, ink) { open(null) }, 8)
         content.add(pill("Copy", card, ink) { if (draft.body.isNotBlank()) copy(draft.body) }, 8)
-        content.add(text("Saved notes (${saved.size})", 19f, bold = true), 20)
-        if (saved.isEmpty()) content.add(text("Your notes will appear here.", 15f, muted), 8)
+        content.add(text("Saved $plural (${saved.size})", 19f, bold = true), 20)
+        if (saved.isEmpty()) content.add(text("Your $plural will appear here.", 15f, muted), 8)
         saved.forEach { note ->
             val titleLine = note.body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
             val label = if (titleLine.length > 60) titleLine.take(60) + "…" else titleLine
@@ -393,16 +400,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun savedText(title: String, detail: String, key: String, allowCopy: Boolean) {
-        heading(title,detail)
-        val edit=editor(prefs.getString(key,"").orEmpty(),"$title text")
-        content.add(edit,16)
-        content.add(pill("Save",mint,forest) {
-            prefs.edit().putString(key,edit.text.toString()).apply()
-            android.widget.Toast.makeText(this,"Saved on this device",0).show()
-        },12)
-        if(allowCopy) content.add(pill("Copy",card,ink) { copy(edit.text.toString()) },8)
-    }
     private fun style() {
         heading("Style","Choose how SkillType looks on this phone.")
         listOf("Light","Dark","System").forEach { mode ->
@@ -425,7 +422,39 @@ class MainActivity : Activity() {
             preview.text=result.ifBlank { "Nothing to transform." }
         },12)
         content.add(preview,12)
-        content.add(pill("Copy preview",card,ink) { copy(result) },8)
+        content.add(pill("Copy preview",card,ink) { if (result.isNotBlank()) copy(result) },8)
+        val savedResults = column()
+        fun renderSaved() {
+            savedResults.removeAllViews()
+            val saved = notesList("transforms")
+            savedResults.add(text("Saved results (${saved.size})", 19f, bold = true))
+            if (saved.isEmpty()) savedResults.add(text("Saved previews will appear here.", 15f, muted), 8)
+            saved.forEach { item ->
+                val label = item.body.lineSequence().first().take(60)
+                savedResults.add(pill(label, card, ink) {
+                    result = item.body
+                    preview.text = item.body
+                    android.app.AlertDialog.Builder(this).setTitle("Saved result").setMessage(item.body)
+                        .setNegativeButton("Close", null)
+                        .setPositiveButton("Copy") { _, _ -> copy(item.body) }.show()
+                }, 8)
+            }
+        }
+        content.add(pill("Save result", card, ink) {
+            if (result.isBlank()) {
+                preview.text = "Make a preview before saving."
+                return@pill
+            }
+            val saved = notesList("transforms")
+            if (saved.none { it.body == result }) {
+                val item = LocalNote(java.util.UUID.randomUUID().toString(), result)
+                saveLocalItems("transforms", listOf(item) + saved)
+                renderSaved()
+            }
+            android.widget.Toast.makeText(this, "Saved on this device", 0).show()
+        }, 8)
+        content.add(savedResults, 20)
+        renderSaved()
     }
     private fun insights() {
         heading("Insights","Based only on transcripts saved on this phone.")
