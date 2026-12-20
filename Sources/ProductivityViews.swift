@@ -63,7 +63,7 @@ struct CommandWorkspace: View {
     @State private var file: URL?
     @State private var plan: CommandPlan?
     @State private var status = ""
-    @State private var source = "SkillType history"
+    @State private var source = "UtterDraft history"
     @State private var task: Task<Void,Never>?
     @State private var token = UUID()
     private func reset() { token = UUID(); task?.cancel(); task = nil; plan = nil; status = "" }
@@ -80,9 +80,9 @@ struct CommandWorkspace: View {
                         Button("Cancel recording",action:app.cancelLiveRecording)
                     } else if app.phase == .recognizing { Text("Transcribing on this Mac…") }
                 }
-                Picker("Search source",selection:$source) { Text("SkillType history").tag("SkillType history"); Text("Text file").tag("Text file"); Text("Calendar").tag("Calendar") }
+                Picker("Search source",selection:$source) { Text("UtterDraft history").tag("UtterDraft history"); Text("Text file").tag("Text file"); Text("Calendar").tag("Calendar") }
                 if source == "Calendar" {
-                    Text("Search event titles for the next seven days in one calendar. macOS requests full calendar access. SkillType only reads.").foregroundStyle(Color.muted)
+                    Text("Search event titles for the next seven days in one calendar. macOS requests full calendar access. UtterDraft only reads.").foregroundStyle(Color.muted)
                     Button("Load calendars…") {
                         Task { do { try await calendar.connect() } catch { status = error.localizedDescription } }
                     }
@@ -111,7 +111,7 @@ struct CommandWorkspace: View {
                             let lines: [SourceLine]
                             if source == "Text file", let file { lines = try CommandPlan.readTextFile(file) }
                             else if source == "Calendar" { lines = try calendar.lines(calendarID:calendarID) }
-                            else if source == "SkillType history" { lines = app.drafts.filter { !$0.pending }.map { SourceLine(reference:$0.source + " · " + $0.id.uuidString, text:$0.text) } }
+                            else if source == "UtterDraft history" { lines = app.drafts.filter { !$0.pending }.map { SourceLine(reference:$0.source + " · " + $0.id.uuidString, text:$0.text) } }
                             else { throw AppIssue("Choose a text file.") }
                             plan = try CommandPlan(instruction:command,source:label,query:phrase,lines:lines)
                             status = "Review the draft before saving."
