@@ -1,4 +1,22 @@
-# SkillType for Mac
+<img src="docs/showcase/skilltype-header.svg" alt="SkillType · Speak. Edit. Make it yours." width="960" />
+
+# SkillType
+
+A voice workspace for **recording, reviewing, and reusing speech**. This repository contains separate native projects for Mac, iPhone, and Android.
+
+| Platform | Start here | Current scope |
+| --- | --- | --- |
+| macOS | [Build and usage guide](#use-the-three-modes) | Offline dictation, transcript history, phrase replacements, reviewed insertion |
+| iPhone | [iOS project guide](../../tree/ios-mvp/iOS) | Record, play back, review and share transcripts; typing keyboard |
+| Android | [Android project guide](../../tree/android-mvp/Android) | In-app dictation, local history, and saved tool entries |
+
+**Design principle:** Keep the original transcript reviewable and check the destination before inserting text into a different app.
+
+**Release status:** Development builds. Mobile speech recognition depends on the device and installed language support. Meeting links and calendars are not the same as live meeting audio capture.
+
+---
+
+## SkillType for Mac
 
 SkillType turns speech into editable text on Apple silicon Macs running macOS 14 or later. The installer includes the multilingual speech model. Dictation, cleanup, phrase replacements, and history work offline.
 
