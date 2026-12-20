@@ -5,7 +5,7 @@ final class CalendarSource: ObservableObject {
     @Published private(set) var calendars: [EKCalendar] = []
     private let store = EKEventStore()
     func connect() async throws {
-        guard try await store.requestFullAccessToEvents() else { throw AppIssue("Calendar access was declined. Choose a text file or SkillType history.") }
+        guard try await store.requestFullAccessToEvents() else { throw AppIssue("Calendar access was declined. Choose a text file or UtterDraft history.") }
         calendars = store.calendars(for:.event).sorted { $0.title < $1.title }
     }
     func lines(calendarID: String, now: Date = Date()) throws -> [SourceLine] {
