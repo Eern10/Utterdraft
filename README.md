@@ -12,11 +12,11 @@ A native voice workspace for **recording, reviewing, and reusing speech**. This 
 
 <img src="docs/showcase/skilltype-platforms.svg" alt="Three native builds: macOS, iPhone, and Android" width="960" />
 
-| Platform | Project guide | Current scope |
+| Platform source | Project guide | Current scope |
 | --- | --- | --- |
-| macOS | [Build and usage guide](#use-the-three-modes) | Offline dictation, transcript history, phrase replacements, reviewed insertion |
-| iPhone | [iOS project guide](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS) | Recording, playback, transcript review and sharing; typing keyboard |
-| Android | [Android project guide](https://github.com/Eern10/skilltype/tree/android-mvp/Android) | In-app dictation, local transcript history and saved tool entries |
+| [Mac app](https://github.com/Eern10/skilltype/tree/main/Sources) | [Build and usage guide](#use-the-three-modes) | Offline dictation, transcript history, phrase replacements, reviewed insertion |
+| [iPhone app](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS/Sources) | [iOS project guide](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS) | Recording, playback, transcript review and sharing; typing keyboard |
+| [Android app](https://github.com/Eern10/skilltype/tree/android-mvp/Android/app/src/main) | [Android project guide](https://github.com/Eern10/skilltype/tree/android-mvp/Android) | In-app dictation, local transcript history and saved tool entries |
 
 **[See the iPhone demo](https://github.com/Eern10/Eern10/blob/main/SKILLTYPE.md#iphone-demo)** for Simulator screenshots of Home and Dictation.
 
@@ -34,7 +34,7 @@ UtterDraft turns speech into editable text on Apple silicon Macs running macOS 1
 - **AI Edit** rewrites, summarizes, translates or formats pasted text. Control–Option–E captures an explicit selection in a supported editor. Review the preview, return to the same selection and press the same shortcut to apply it. The local writer requires an available Apple Intelligence model on macOS 26 or newer. A merchant-connected app also offers an explicit hosted edit option.
 - **Agent Command** accepts a typed instruction or records one when you click Speak instruction. Choose History, a UTF-8 text file, or an authorized calendar. Search prepares a draft with source references. Approve and save writes it to History. A literal instruction such as `find: Friday` works offline without a writing model. Calendar search reads event titles for the next seven days and requires macOS permission.
 
-Phrasebook stores shared and language-specific replacements on this Mac. Preferences controls hosted speech and whether the destination app name may accompany it. Use the installed SkillType.app for all modes. Older running previews may own the dictation shortcut until quit.
+Phrasebook stores shared and language-specific replacements on this Mac. Preferences controls hosted speech and whether the destination app name may accompany it. Use the installed UtterDraft app for all modes. Older running previews may own the dictation shortcut until quit.
 
 ## Plans and processing
 
