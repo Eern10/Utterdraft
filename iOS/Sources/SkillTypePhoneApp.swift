@@ -1,6 +1,7 @@
 import AVFoundation
 import EventKit
 import Speech
+import Security
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -374,7 +375,14 @@ private struct PhoneMCPHub: View {
                 Text("Check a server and find the setup steps for your AI app.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-            Section("Provider setup") {
+            Section("Use AI in SkillType") {
+                NavigationLink {
+                    PhoneLiveAIScreen()
+                } label: {
+                    Label("Live AI pilot", systemImage: "bubble.left.and.bubble.right")
+                }.listRowBackground(card)
+            }
+            Section("MCP provider setup") {
                 ForEach(PhoneAIProvider.allCases) { provider in
                     NavigationLink {
                         List {
@@ -385,8 +393,8 @@ private struct PhoneMCPHub: View {
                                 }
                             }.listRowBackground(card)
                             Section("Connection status") {
-                                Label("Not connected in SkillType", systemImage: "link")
-                                Text("SkillType does not sign into this account or send your notes, audio, or transcripts.")
+                                Label("No MCP account linked", systemImage: "link")
+                                Text("This MCP setup is separate from the Live AI pilot. It does not sign into an AI account.")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }.listRowBackground(card)
                         }
@@ -2119,6 +2127,185 @@ private final class PhoneMeetingReminders: ObservableObject {
                 }
                 if Task.isCancelled { return }
             }
+        }
+    }
+}
+
+
+private struct PhoneLiveAIScreen: View {
+    @AppStorage("skilltype.ai.gateway") private var pairedAddress = ""
+    @State private var address = ""
+    @State private var code = ""
+    @State private var provider = "claude"
+    @State private var prompt = ""
+    @State private var answer: String?
+    @State private var message: String?
+    @State private var sending = false
+    @State private var confirm = false
+    @State private var job: Task<Void, Never>?
+
+    var body: some View {
+        Form {
+            if pairedAddress.isEmpty {
+                Section("Private gateway pairing") {
+                    TextField("https://your-gateway.example", text: $address)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    SecureField("SkillType pairing code", text: $code)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("Save pairing") { pair() }
+                        .disabled(PhoneLiveAI.apiURL(address) == nil || !PhoneLiveAI.validCode(code))
+                    Text("Pair once with your own HTTPS gateway. Use a SkillType pairing code, not a provider API key.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                Section("Gateway") {
+                    Label(PhoneLiveAI.apiURL(pairedAddress)?.host ?? "Invalid gateway", systemImage: "lock.shield")
+                    Button("Forget pairing", role: .destructive) {
+                        if PhoneLiveAI.replaceCode(nil) {
+                            pairedAddress = ""; code = ""; answer = nil; message = nil
+                        } else { message = "Couldn’t remove the pairing code from Keychain." }
+                    }.disabled(sending)
+                }
+                Section("Send a prompt") {
+                    Picker("Provider", selection: $provider) {
+                        Text("Claude").tag("claude")
+                        Text("OpenAI (GPT)").tag("openai")
+                        Text("Gemini").tag("gemini")
+                    }.disabled(sending)
+                    TextField("Type a prompt", text: $prompt, axis: .vertical).lineLimit(3...6).disabled(sending)
+                    Button("Use a sample prompt") { prompt = "Reply in one sentence: SkillType is connected." }.disabled(sending)
+                    Button {
+                        confirm = true
+                    } label: {
+                        if sending { ProgressView("Waiting for a reply…") } else { Text("Send prompt") }
+                    }.disabled(sending || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || prompt.utf16.count > 1200)
+                    Text("Only the text you enter here is sent. Requests may count toward your provider’s API usage.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if let message { Section("Status") { Text(message) } }
+            if let answer { Section("Reply") { Text(answer).textSelection(.enabled) } }
+        }
+        .navigationTitle("Live AI pilot").navigationBarTitleDisplayMode(.inline)
+        .onDisappear { job?.cancel(); job = nil; sending = false }
+        .confirmationDialog("Send this prompt to the selected provider?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Send prompt") { send() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your prompt goes via \(PhoneLiveAI.apiURL(pairedAddress)?.host ?? "your gateway"). No saved notes or recordings are included.")
+        }
+    }
+
+    private func pair() {
+        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard PhoneLiveAI.apiURL(address) != nil, PhoneLiveAI.validCode(token) else { return }
+        guard PhoneLiveAI.replaceCode(token) else { message = "Couldn’t save the pairing code securely."; return }
+        pairedAddress = address
+        code = ""
+        message = "Pairing saved on this iPhone. Send a sample prompt to verify the connection."
+    }
+
+    private func send() {
+        guard !sending, let url = PhoneLiveAI.apiURL(pairedAddress), let token = PhoneLiveAI.code() else {
+            message = "This pairing is incomplete. Forget it and pair again."; return
+        }
+        let input = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty, input.utf16.count <= 1200 else { return }
+        let selected = provider
+        answer = nil; message = nil; sending = true
+        job = Task {
+            do {
+                let output = try await PhoneLiveAI.generate(url, token: token, provider: selected, text: input)
+                guard !Task.isCancelled else { return }
+                answer = output
+                message = "Reply received."
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = (error as? PhoneLiveAI.Failure)?.message ?? "Couldn’t reach the gateway securely."
+            }
+            sending = false; job = nil
+        }
+    }
+}
+
+private enum PhoneLiveAI {
+    struct Failure: Error { let message: String }
+    struct Reply: Decodable { var text: String?; var error: String? }
+
+    static func validCode(_ value: String) -> Bool {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).range(of: "^[0-9a-fA-F]{64}$", options: .regularExpression) != nil
+    }
+
+    static func apiURL(_ value: String) -> URL? {
+        guard var c = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              c.scheme?.lowercased() == "https", let host = c.host, !host.isEmpty,
+              c.user == nil, c.password == nil, c.query == nil, c.fragment == nil,
+              c.path.isEmpty || c.path == "/" else { return nil }
+        c.path = "/v1/ai/generate"
+        return c.url
+    }
+
+    private static let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.eern10.skilltype.ios.live-ai",
+        kSecAttrAccount as String: "gateway-pairing"
+    ]
+
+    static func replaceCode(_ value: String?) -> Bool {
+        guard let value else {
+            let status = SecItemDelete(query as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+        let data = Data(value.utf8)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecSuccess { return true }
+        guard status == errSecItemNotFound else { return false }
+        var entry = query
+        entry[kSecValueData as String] = data
+        entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func code() -> String? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func generate(_ url: URL, token: String, provider: String, text: String) async throws -> String {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForRequest = 22
+        config.timeoutIntervalForResource = 25
+        let session = URLSession(configuration: config, delegate: PhoneMCPNoRedirect(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["provider": provider, "text": text])
+        let (stream, response) = try await session.bytes(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode, !(300...399).contains(status) else {
+            throw Failure(message: "Use the gateway’s exact HTTPS address, without redirects.")
+        }
+        var data = Data()
+        for try await byte in stream {
+            guard data.count < 65_536 else { throw Failure(message: "The reply was too large.") }
+            data.append(byte)
+        }
+        let reply = try? JSONDecoder().decode(Reply.self, from: data)
+        if status == 200, let text = reply?.text, !text.isEmpty { return text }
+        switch reply?.error {
+        case "invalid_pairing_code": throw Failure(message: "Pairing code rejected. Forget this pairing and use the current code.")
+        case "provider_not_configured": throw Failure(message: "This provider’s API credentials or model aren’t configured on the gateway.")
+        case "provider_auth_failed": throw Failure(message: "The provider rejected the gateway credentials.")
+        case "provider_quota", "pilot_limit_reached": throw Failure(message: "The API quota or pilot limit was reached.")
+        default: throw Failure(message: "No reply came back from this provider.")
         }
     }
 }
