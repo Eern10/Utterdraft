@@ -18,6 +18,8 @@ A native voice workspace for **recording, reviewing, and reusing speech**. This 
 | iPhone | [iOS project guide](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS) | Recording, playback, transcript review and sharing; typing keyboard |
 | Android | [Android project guide](https://github.com/Eern10/skilltype/tree/android-mvp/Android) | In-app dictation, local transcript history and saved tool entries |
 
+**[See the iPhone demo](https://github.com/Eern10/Eern10/blob/main/SKILLTYPE.md#iphone-demo)** for Simulator screenshots of Home and Dictation.
+
 **Release status:** Development builds. Mobile speech recognition depends on the device and installed language support. Meeting links and calendars do not imply live call recording.
 
 ---
