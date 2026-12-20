@@ -20,7 +20,7 @@ final class VocabularyStore {
         do {
             try execute("BEGIN IMMEDIATE")
             let version = try rows("PRAGMA user_version").first?.first
-            guard version == "0" || version == "1" else { throw AppIssue("This vocabulary database requires a newer SkillType.") }
+            guard version == "0" || version == "1" else { throw AppIssue("This vocabulary database requires a newer UtterDraft.") }
             if version == "0" {
                 try execute("CREATE TABLE vocabulary(locale TEXT NOT NULL, phrase TEXT COLLATE NOCASE NOT NULL, value TEXT NOT NULL, PRIMARY KEY(locale,phrase))")
                 for (phrase,value) in legacy { try execute("INSERT OR REPLACE INTO vocabulary VALUES(?,?,?)",["*",phrase,value]) }
