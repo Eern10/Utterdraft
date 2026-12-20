@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private var recognizer: SpeechRecognizer? = null
     private var waiting = false
     private var transcript = ""
+    private var modelDownloader: SpeechRecognizer? = null
     private var transformText = ""
     private var page = Page.Home
     private val backStack = mutableListOf<Page>()
@@ -202,8 +203,8 @@ class MainActivity : Activity() {
             Page.History -> historyPage()
             Page.Meetings -> meetings()
             Page.Tools -> toolsPage()
-            Page.Notes -> savedText("Notetaker","Write or paste meeting notes. Saved on this phone.","notes",true)
-            Page.Scratchpad -> savedText("Scratchpad","A place for thoughts you want to keep.","scratchpad",true)
+            Page.Notes -> notesEditor("Notetaker", "Write or paste meeting notes.", "notes")
+            Page.Scratchpad -> notesEditor("Scratchpad", "A place for thoughts you want to keep.", "scratchpad")
             Page.Dictionary -> savedText("Dictionary","Save names and technical terms, one per line. These don’t change speech recognition yet.","dictionary",true)
             Page.Snippets -> savedText("Snippets","Save reusable text here, then copy it when you need it.","snippets",true)
             Page.Style -> style()
@@ -267,7 +268,9 @@ class MainActivity : Activity() {
                 startDictation()
             } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1)
         }
-        content.add(action,21)
+        content.add(pill("Language: ${currentSpeechLanguage().first}", card, ink) { chooseSpeechLanguage() }, 12)
+        content.add(pill("Download offline language", card, ink) { downloadSpeechLanguage() }, 8)
+        content.add(action, 15)
         status=text(message,15f,muted).apply { accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE }
         content.add(status,12)
         val sheet=column().apply {
@@ -319,6 +322,77 @@ class MainActivity : Activity() {
         minLines=5; gravity=Gravity.TOP; inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
         setPadding(dp(14),dp(12),dp(14),dp(12)); background=rounded(card,18)
     }
+    private data class LocalNote(val id: String, val body: String)
+    private data class NoteDraft(var id: String? = null, var body: String = "")
+    private val drafts = mutableMapOf<String, NoteDraft>()
+
+    private fun notesList(key: String): List<LocalNote> {
+        val stored = prefs.getString("${key}_items", null)
+        if (stored == null) {
+            val legacy = prefs.getString(key, "").orEmpty()
+            return if (legacy.isBlank()) emptyList() else listOf(LocalNote("original", legacy))
+        }
+        val array = JSONArray(stored)
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            LocalNote(item.getString("id"), item.getString("body"))
+        }
+    }
+
+    private fun notesEditor(title: String, detail: String, key: String) {
+        heading(title, detail)
+        val draft = drafts.getOrPut(key) { NoteDraft() }
+        val saved = notesList(key)
+        content.add(text(if (draft.id == null) "New note" else "Edit saved note", 17f, bold = true), 15)
+        val edit = editor(draft.body, "Write a note…")
+        edit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { draft.body = s.toString() }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        content.add(edit, 8)
+        fun open(note: LocalNote?) {
+            val original = saved.firstOrNull { it.id == draft.id }?.body.orEmpty()
+            fun replaceDraft() {
+                draft.id = note?.id
+                draft.body = note?.body.orEmpty()
+                show()
+            }
+            if (draft.body != original && draft.body.isNotBlank()) {
+                android.app.AlertDialog.Builder(this)
+                    .setMessage("You have unsaved changes to this note.")
+                    .setNegativeButton("Keep editing", null)
+                    .setPositiveButton("Discard changes") { _, _ -> replaceDraft() }
+                    .show()
+            } else replaceDraft()
+        }
+        content.add(pill(if (draft.id == null) "Save note" else "Save changes", mint, forest) {
+            if (draft.body.isBlank()) {
+                edit.error = "Write a note first."
+                return@pill
+            }
+            val note = LocalNote(draft.id ?: java.util.UUID.randomUUID().toString(), draft.body)
+            val array = JSONArray()
+            (listOf(note) + saved.filterNot { it.id == note.id }).forEach {
+                array.put(org.json.JSONObject().put("id", it.id).put("body", it.body))
+            }
+            // Keep the original preference intact; v0.4 notes become the first list entry.
+            prefs.edit().putString("${key}_items", array.toString()).apply()
+            draft.id = null; draft.body = ""
+            android.widget.Toast.makeText(this, "Note saved on this device", 0).show()
+            show()
+        }, 10)
+        if (draft.id != null) content.add(pill("New note", card, ink) { open(null) }, 8)
+        content.add(pill("Copy", card, ink) { if (draft.body.isNotBlank()) copy(draft.body) }, 8)
+        content.add(text("Saved notes (${saved.size})", 19f, bold = true), 20)
+        if (saved.isEmpty()) content.add(text("Your notes will appear here.", 15f, muted), 8)
+        saved.forEach { note ->
+            val titleLine = note.body.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+            val label = if (titleLine.length > 60) titleLine.take(60) + "…" else titleLine
+            feature(label, "Tap to open and edit", draft.id == note.id) { open(note) }
+        }
+    }
+
     private fun savedText(title: String, detail: String, key: String, allowCopy: Boolean) {
         heading(title,detail)
         val edit=editor(prefs.getString(key,"").orEmpty(),"$title text")
@@ -421,6 +495,59 @@ class MainActivity : Activity() {
         status.text = message
     }
 
+    private val speechLanguages = listOf("Phone language" to "", "English (India)" to "en-IN",
+        "English (US)" to "en-US", "বাংলা (India)" to "bn-IN", "Hindi (India)" to "hi-IN")
+
+    private fun currentSpeechLanguage() = speechLanguages.firstOrNull {
+        it.second == prefs.getString("speech_language", "")
+    } ?: speechLanguages.first()
+
+    private fun chooseSpeechLanguage() {
+        if (recognizer != null) return
+        android.app.AlertDialog.Builder(this).setTitle("Offline dictation language")
+            .setSingleChoiceItems(speechLanguages.map { it.first }.toTypedArray(),
+                speechLanguages.indexOf(currentSpeechLanguage())) { dialog, selected ->
+                prefs.edit().putString("speech_language", speechLanguages[selected].second).apply()
+                message = "Language selected. Tap Start dictation to try it."
+                dialog.dismiss()
+                show()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun recognitionIntent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        currentSpeechLanguage().second.takeIf { it.isNotBlank() }?.let {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, it)
+        }
+    }
+
+    private fun downloadSpeechLanguage() {
+        if (recognizer != null) return
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            message = "Install the language in your phone’s offline speech settings, or choose an installed language here."
+        } else if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            message = "This phone doesn’t have an available on-device speech service."
+        } else {
+            message = try {
+                val downloader = modelDownloader ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                    .also { modelDownloader = it }
+                downloader.triggerModelDownload(recognitionIntent())
+                "Offline pack requested. If Android asks, approve the download, then try again."
+            } catch (_: RuntimeException) {
+                "Couldn’t request this pack. Choose another language or check your phone’s offline speech settings."
+            }
+        }
+        refresh()
+    }
+
+    override fun onDestroy() {
+        modelDownloader?.destroy()
+        modelDownloader = null
+        super.onDestroy()
+    }
+
     private fun startDictation() {
         if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             finishDictation("On-device speech recognition isn’t available on this phone.")
@@ -451,9 +578,10 @@ class MainActivity : Activity() {
                     val detail = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                             "No speech recognized. Your previous transcript is unchanged."
-                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+                            "${currentSpeechLanguage().first} isn’t supported offline by this phone. Choose another language."
                         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                            "The phone’s current language is unavailable for offline dictation."
+                            "${currentSpeechLanguage().first} isn’t installed for offline dictation. Download the pack or choose another language."
                         else -> "On-device dictation stopped (error $error). Tap Start to retry."
                     }
                     finishDictation(detail)
@@ -468,10 +596,7 @@ class MainActivity : Activity() {
                 override fun onPartialResults(results: Bundle?) = Unit
                 override fun onEvent(type: Int, data: Bundle?) = Unit
             })
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-            }
+            val intent = recognitionIntent()
             message = "Starting microphone…"
             refresh()
             current.startListening(intent)
