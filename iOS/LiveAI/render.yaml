@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: skilltype-live-ai-pilot
+    runtime: node
+    branch: ios-mvp
+    rootDir: iOS/LiveAI
+    plan: free
+    buildCommand: node --test gateway.test.mjs
+    startCommand: node gateway.mjs
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SKILLTYPE_BIND_HOST
+        value: "0.0.0.0"
+      - key: SKILLTYPE_PAIRING_TOKEN
+        sync: false
