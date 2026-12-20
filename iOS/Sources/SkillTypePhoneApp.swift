@@ -1303,6 +1303,7 @@ struct NotetakerHome: View {
                     Text("Meetings").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Text("Meeting notes and calendar in one place.").font(.subheadline).foregroundStyle(.secondary)
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                PhoneMeetingProviderSection(tools: tools)
                 PhoneCalendarSection()
             }
             Section("New meeting note") {
@@ -1330,12 +1331,41 @@ struct NotetakerHome: View {
     }
 }
 
+private typealias PhoneMeetingLink = (provider: PhoneMeetingProvider, url: URL)
+
 private enum PhoneMeetingProvider: String {
     case googleMeet = "Google Meet"
     case teams = "Teams"
     case zoom = "Zoom"
     case webex = "Webex"
     case goTo = "GoTo Meeting"
+
+    var displayName: String { self == .teams ? "Microsoft Teams" : rawValue }
+    var symbol: String { self == .teams ? "person.2" : "video" }
+
+    func manualLink(_ input: String) -> PhoneMeetingLink? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf8.count <= 4096,
+              trimmed.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        if self == .googleMeet {
+            let code = trimmed.lowercased()
+            if Self.matches(code, pattern: #"^[a-z]{3}-[a-z]{4}-[a-z]{3}$"#) {
+                return Self.validated(URL(string: "https://meet.google.com/" + code))
+            }
+            if Self.matches(code, pattern: #"^[a-z]{10}$"#) {
+                let first = String(code.prefix(3))
+                let middle = String(code.dropFirst(3).prefix(4))
+                let last = String(code.suffix(3))
+                return Self.validated(URL(string: "https://meet.google.com/\(first)-\(middle)-\(last)"))
+            }
+        }
+        let lower = trimmed.lowercased()
+        let recognized = ["meet.google.com/", "teams.microsoft.com/", "teams.cloud.microsoft/", "teams.live.com/"]
+        let candidate = recognized.contains(where: { lower.hasPrefix($0) }) ? "https://" + trimmed : trimmed
+        guard let url = URL(string: candidate),
+              let validated = Self.validated(url), validated.provider == self else { return nil }
+        return validated
+    }
 
     private static func matches(_ value: String, pattern: String) -> Bool {
         value.range(of: pattern, options: .regularExpression) != nil
@@ -1380,6 +1410,144 @@ private enum PhoneMeetingProvider: String {
             return detector.matches(in: text, range: span).lazy.compactMap { validated($0.url) }.first
         }
         return firstMatch(location) ?? firstMatch(notes())
+    }
+}
+
+
+private struct PhoneMeetingProviderSection: View {
+    @ObservedObject var tools: WritingTools
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let card = scheme == .dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream
+        Section {
+            NavigationLink {
+                PhoneManualMeeting(provider: .googleMeet, tools: tools)
+            } label: {
+                providerRow(.googleMeet, hint: "Use a meeting link or code")
+            }.listRowBackground(card)
+            NavigationLink {
+                PhoneManualMeeting(provider: .teams, tools: tools)
+            } label: {
+                providerRow(.teams, hint: "Use a Teams invitation link")
+            }.listRowBackground(card)
+        } header: {
+            Text("Join a meeting")
+        } footer: {
+            Text("No calendar connection required. SkillType opens the provider; it doesn’t join on your behalf.")
+        }
+    }
+
+    private func providerRow(_ provider: PhoneMeetingProvider, hint: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: provider.symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(scheme == .dark ? QuietSignalPalette.lime : PhonePalette.teal)
+                .frame(width: 38, height: 38)
+                .background(PhonePalette.teal.opacity(0.11), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(provider.displayName).font(.headline)
+                Text(hint).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PhoneManualMeeting: View {
+    let provider: PhoneMeetingProvider
+    @ObservedObject var tools: WritingTools
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var editing: Bool
+    @State private var invite = ""
+    private var isMeet: Bool { provider == .googleMeet }
+
+    var body: some View {
+        let card = scheme == .dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream
+        let join = provider.manualLink(invite)
+        Form {
+            Section {
+                TextField(isMeet ? "Meeting link or code" : "Teams invitation link", text: $invite)
+                    .textContentType(.URL)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($editing)
+                    .accessibilityIdentifier("skilltype.meeting.invite")
+                PhoneMeetingJoinButton(join: join, label: "Open \(provider.displayName)") { editing = false }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("skilltype.meeting.openProvider")
+            } footer: {
+                if !invite.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && join == nil {
+                    Text(isMeet ? "Enter a Google Meet invite link or a code such as abc-defg-hij." :
+                                  "Copy the Join link from your Microsoft Teams invitation. If you only have an ID and passcode, enter those directly in Teams.")
+                        .accessibilityIdentifier("skilltype.meeting.inviteHint")
+                } else {
+                    Text("You’ll finish joining in \(provider.displayName) or your browser. This link isn’t saved by SkillType.")
+                }
+            }.listRowBackground(card)
+            Section {
+                NavigationLink {
+                    WritingLibrary(tools: tools, kind: .notes)
+                } label: {
+                    Label("Write or browse meeting notes", systemImage: "note.text")
+                }
+            } footer: {
+                Text("Notes are separate. SkillType doesn’t record audio from \(provider.displayName).")
+            }.listRowBackground(card)
+        }
+        .scrollContentBackground(.hidden)
+        .background((scheme == .dark ? QuietSignalPalette.night : QuietSignalPalette.paper).ignoresSafeArea())
+        .navigationTitle(provider.displayName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+}
+
+private struct PhoneMeetingJoinButton: View {
+    let join: PhoneMeetingLink?
+    let label: String
+    var didPress: () -> Void = {}
+    @Environment(\.openURL) private var openURL
+    @AppStorage("skilltype.rememberedMeetingProviders") private var remembered = ""
+    @State private var pendingJoin: PhoneMeetingLink?
+    @State private var confirming = false
+    @State private var openFailed = false
+
+    private var trusted: Set<String> { Set(remembered.split(separator: "|").map(String.init)) }
+
+    var body: some View {
+        Button {
+            guard let join else { return }
+            didPress()
+            if trusted.contains(join.provider.rawValue) { open(join) }
+            else { pendingJoin = join; confirming = true }
+        } label: {
+            Label(label, systemImage: "arrow.up.right.square")
+        }
+        .disabled(join == nil)
+        .confirmationDialog("Open meeting?", isPresented: $confirming, titleVisibility: .visible, presenting: pendingJoin) { next in
+            Button("Open once") { open(next) }
+            Button("Always allow for \(next.provider.displayName)") {
+                remembered = trusted.union([next.provider.rawValue]).sorted().joined(separator: "|")
+                open(next)
+            }
+            Button("Cancel", role: .cancel) { pendingJoin = nil }
+        } message: { next in
+            Text("This opens \(next.provider.displayName). You still choose whether to join. SkillType never starts a recording.")
+        }
+        .alert("Couldn’t open the meeting link", isPresented: $openFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Open the invitation in your browser or the provider’s app and try again.")
+        }
+    }
+
+    private func open(_ next: PhoneMeetingLink) {
+        pendingJoin = nil
+        openURL(next.url) { accepted in if !accepted { openFailed = true } }
     }
 }
 
@@ -1447,14 +1615,8 @@ private struct PhoneCalendarSection: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @AppStorage("skilltype.rememberedMeetingProviders") private var remembered = ""
-    @State private var pendingJoin: (provider: PhoneMeetingProvider, url: URL)?
-    @State private var confirmingJoin = false
     @AppStorage("skilltype.meetingReminderLead") private var reminderLead = 0
     @StateObject private var reminders = PhoneMeetingReminders()
-
-    private var trustedProviders: Set<String> {
-        Set(remembered.split(separator: "|").map(String.init))
-    }
 
     var body: some View {
         Section("Upcoming meetings") {
@@ -1482,16 +1644,7 @@ private struct PhoneCalendarSection: View {
                                 Text(meeting.start.formatted(date: .abbreviated, time: .shortened))
                                     .font(.footnote).foregroundStyle(.secondary)
                                 if let join = meeting.join {
-                                    Button {
-                                        if trustedProviders.contains(join.provider.rawValue) {
-                                            openURL(join.url)
-                                        } else {
-                                            pendingJoin = join
-                                            confirmingJoin = true
-                                        }
-                                    } label: {
-                                        Label("Join \(join.provider.rawValue)", systemImage: "video")
-                                    }
+                                    PhoneMeetingJoinButton(join: join, label: "Join \(join.provider.displayName)")
                                     .buttonStyle(.borderless)
                                     .font(.subheadline.weight(.semibold))
                                 }
@@ -1521,21 +1674,6 @@ private struct PhoneCalendarSection: View {
                     .font(.footnote)
             }
             if let error = calendar.error { Text(error).font(.footnote).foregroundStyle(.secondary) }
-        }
-        .confirmationDialog(
-            "Open meeting?",
-            isPresented: $confirmingJoin,
-            titleVisibility: .visible,
-            presenting: pendingJoin
-        ) { join in
-            Button("Open once") { openURL(join.url) }
-            Button("Always allow for \(join.provider.rawValue)") {
-                remembered = trustedProviders.union([join.provider.rawValue]).sorted().joined(separator: "|")
-                openURL(join.url)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { join in
-            Text("This opens \(join.provider.rawValue). SkillType never joins or records automatically, even if you remember this choice.")
         }
         Section("Meeting reminders") {
             Picker("Remind me", selection: $reminderLead) {
