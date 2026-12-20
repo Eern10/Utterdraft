@@ -3,14 +3,14 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>SkillType</string>
 <key>CFBundleIdentifier</key><string>local.stilltype.studio</string>
-<key>CFBundleName</key><string>SkillType</string>
-<key>CFBundleDisplayName</key><string>SkillType</string>
+<key>CFBundleName</key><string>UtterDraft</string>
+<key>CFBundleDisplayName</key><string>UtterDraft</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>6</string>
 <key>CFBundleShortVersionString</key><string>1.5</string>
 <key>CFBundleIconFile</key><string>SkillType.icns</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSCalendarsFullAccessUsageDescription</key><string>Search event titles in the calendar you choose for an Agent Command. SkillType never creates or changes calendar events.</string>
-<key>NSMicrophoneUsageDescription</key><string>Record your voice when you start dictation. SkillType processes it locally unless you enable hosted transcription.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Search event titles in the calendar you choose for an Agent Command. UtterDraft never creates or changes calendar events.</string>
+<key>NSMicrophoneUsageDescription</key><string>Record your voice when you start dictation. UtterDraft processes it locally unless you enable hosted transcription.</string>
 </dict></plist>
