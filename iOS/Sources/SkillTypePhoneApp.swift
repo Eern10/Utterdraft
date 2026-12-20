@@ -268,6 +268,9 @@ struct SkillTypeHome: View {
                 NavigationLink { InsightsScreen(history: history) } label: {
                     feature("Insights", "See saved transcripts and word counts.")
                 }
+                NavigationLink { PhoneMCPHub() } label: {
+                    feature("AI Connectors", "Set up Claude, ChatGPT and Gemini with MCP.")
+                }
                 NavigationLink { KeyboardGuide() } label: {
                     feature("Keyboard", "Set up the SkillType typing keyboard.")
                 }
@@ -318,6 +321,348 @@ struct SkillTypeHome: View {
                     in: RoundedRectangle(cornerRadius: 18))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+private enum PhoneAIProvider: String, CaseIterable, Identifiable {
+    case claude = "Claude", chatGPT = "ChatGPT", gemini = "Gemini"
+    var id: Self { self }
+    var icon: String {
+        switch self {
+        case .claude: return "text.bubble"
+        case .chatGPT: return "bubble.left.and.bubble.right"
+        case .gemini: return "sparkle.magnifyingglass"
+        }
+    }
+    var route: String {
+        switch self {
+        case .claude: return "Custom connector via Claude web or desktop"
+        case .chatGPT: return "Custom MCP setup on ChatGPT web"
+        case .gemini: return "Gemini web setup · US eligibility"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .claude:
+            return "Add your remote MCP URL in Claude’s connector settings. Web or desktop is the primary setup route. A server running only on your Mac is not reachable by a remote connector."
+        case .chatGPT:
+            return "Add a custom MCP server in a supported ChatGPT web workspace. Workspace permissions apply. You can’t add custom MCP servers from the ChatGPT mobile app."
+        case .gemini:
+            return "Google currently limits Gemini custom-app setup to eligible US personal accounts. Use Gemini web to connect it if eligible. This is different from MCP in Google’s Antigravity tools."
+        }
+    }
+    var docs: URL {
+        switch self {
+        case .claude: return URL(string: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp")!
+        case .chatGPT: return URL(string: "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt")!
+        case .gemini: return URL(string: "https://support.google.com/gemini/answer/17209137")!
+        }
+    }
+}
+
+private struct PhoneMCPHub: View {
+    @Environment(\.colorScheme) private var scheme
+    private var card: Color { scheme == .dark ? QuietSignalPalette.nightCard : QuietSignalPalette.cream }
+
+    var body: some View {
+        List {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("AI CONNECTORS").font(.caption.weight(.bold)).tracking(1.2)
+                    .foregroundStyle(scheme == .dark ? QuietSignalPalette.lime : PhonePalette.teal)
+                Text("MCP").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                Text("Check a server and find the setup steps for your AI app.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Section("Provider setup") {
+                ForEach(PhoneAIProvider.allCases) { provider in
+                    NavigationLink {
+                        List {
+                            Section("Setup") {
+                                Text(provider.detail).font(.body)
+                                Link(destination: provider.docs) {
+                                    Label("Open official instructions", systemImage: "arrow.up.right.square")
+                                }
+                            }.listRowBackground(card)
+                            Section("Connection status") {
+                                Label("Not connected in SkillType", systemImage: "link")
+                                Text("SkillType does not sign into this account or send your notes, audio, or transcripts.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }.listRowBackground(card)
+                        }
+                        .scrollContentBackground(.hidden)
+                        .background((scheme == .dark ? QuietSignalPalette.night : QuietSignalPalette.paper).ignoresSafeArea())
+                        .navigationTitle(provider.rawValue).navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: provider.icon).font(.headline)
+                                .foregroundStyle(scheme == .dark ? QuietSignalPalette.lime : PhonePalette.teal)
+                                .frame(width: 44, height: 44)
+                                .background(PhonePalette.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(provider.rawValue).font(.headline)
+                                Text(provider.route).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }.padding(.vertical, 3)
+                    }.listRowBackground(card)
+                }
+            }
+            Section {
+                NavigationLink {
+                    PhoneMCPCheckScreen()
+                } label: {
+                    Label("Check MCP endpoint", systemImage: "checkmark.shield")
+                }.listRowBackground(card)
+            } footer: {
+                Text("Checks an HTTPS server you specify. Lists available tool names without running any tools or accessing your saved data.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background((scheme == .dark ? QuietSignalPalette.night : QuietSignalPalette.paper).ignoresSafeArea())
+        .navigationTitle("AI Connectors").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+}
+
+private struct PhoneMCPCheckScreen: View {
+    @State private var address = ""
+    @State private var checking = false
+    @State private var confirm = false
+    @State private var names: [String]?
+    @State private var message: String?
+    @State private var job: Task<Void, Never>?
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("https://your-server.example/mcp", text: $address)
+                    .textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never)
+                    .autocorrectionDisabled().disabled(checking)
+                    .accessibilityLabel("MCP server URL")
+                Button {
+                    confirm = true
+                } label: {
+                    if checking { ProgressView("Checking…") }
+                    else { Label("Check endpoint", systemImage: "checkmark.shield") }
+                }.disabled(checking || PhoneMCPProbe.endpoint(address) == nil)
+                if !address.isEmpty && PhoneMCPProbe.endpoint(address) == nil {
+                    Text("Enter an HTTPS address without a password, query, or fragment.").font(.footnote)
+                }
+            } header: {
+                Text("Trusted server URL")
+            } footer: {
+                Text("Use only an endpoint you trust. Don’t put credentials in the URL. This check doesn’t connect an AI account, perform sign-in, or run tools.")
+            }
+            if let names {
+                Section("Tool catalog · first page") {
+                    if names.isEmpty { Text("Server responded. No tools were listed.") }
+                    ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                        Text(name).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    }
+                }
+            }
+            if let message {
+                Section("Result") {
+                    Label(message, systemImage: "info.circle")
+                }
+            }
+        }
+        .navigationTitle("Check MCP endpoint").navigationBarTitleDisplayMode(.inline)
+        .onChange(of: address) { _, _ in names = nil; message = nil }
+        .onDisappear { job?.cancel(); job = nil; checking = false }
+        .confirmationDialog("Contact this server?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Check endpoint") { start() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("SkillType will request a list of tools from \(PhoneMCPProbe.endpoint(address)?.host ?? "the server"). No notes, audio, or transcripts are sent.")
+        }
+    }
+
+    private func start() {
+        guard !checking, let url = PhoneMCPProbe.endpoint(address) else { return }
+        names = nil
+        message = nil
+        checking = true
+        job = Task {
+            do {
+                let result = try await PhoneMCPProbe.listTools(url)
+                guard !Task.isCancelled else { return }
+                names = result
+                message = "MCP endpoint responded. No tools ran."
+            } catch let error as PhoneMCPProbe.Issue {
+                guard !Task.isCancelled else { return }
+                message = error.userMessage
+            } catch {
+                guard !Task.isCancelled else { return }
+                message = "Couldn’t reach that server securely. Check the URL and try again."
+            }
+            checking = false
+            job = nil
+        }
+    }
+}
+
+
+private final class PhoneMCPNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+private enum PhoneMCPProbe {
+    enum Issue: Error {
+        case address, authentication, redirected, unavailable(Int), rpc(Int), invalid, tooLarge
+
+        var userMessage: String {
+            switch self {
+            case .address: return "Enter an HTTPS endpoint without credentials or a query string."
+            case .authentication: return "This server requires authentication. Set it up in the provider’s official connector settings; this check doesn’t sign in."
+            case .redirected: return "That address redirects. Use the server’s exact HTTPS MCP endpoint."
+            case .unavailable(let status): return "The server returned HTTP \(status). Check that this is the MCP endpoint."
+            case .rpc: return "The server didn’t allow a tool-list check."
+            case .invalid: return "The response wasn’t a supported MCP tool list."
+            case .tooLarge: return "The server sent more data than this check can read."
+            }
+        }
+
+        var allowsLegacy: Bool {
+            switch self {
+            case .unavailable(let status): return [400, 405, 406, 409, 415, 422].contains(status)
+            case .rpc(let code): return [-32600, -32601, -32602, -32020].contains(code)
+            default: return false
+            }
+        }
+    }
+
+    static let version = "2026-07-28"
+    private static let legacyVersions = ["2025-11-25", "2025-06-18", "2025-03-26"]
+    private static let maximum = 131_072
+
+    static func endpoint(_ raw: String) -> URL? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.utf8.count <= 2048,
+              value.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil,
+              let c = URLComponents(string: value), c.scheme?.lowercased() == "https",
+              let host = c.host, !host.isEmpty, c.user == nil, c.password == nil,
+              c.query == nil, c.fragment == nil else { return nil }
+        return c.url
+    }
+
+    static func listTools(_ url: URL) async throws -> [String] {
+        guard let endpoint = endpoint(url.absoluteString) else { throw Issue.address }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 15
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        let client = URLSession(configuration: config, delegate: PhoneMCPNoRedirect(), delegateQueue: nil)
+        defer { client.invalidateAndCancel() }
+        do {
+            let call = request(endpoint, method: "tools/list", id: "tools-current", protocolVersion: version, session: nil, params: [
+                "_meta": ["io.modelcontextprotocol/clientInfo": ["name": "SkillType", "version": "1.0"]]
+            ])
+            let (result, _) = try await send(client, call, id: "tools-current")
+            return try names(in: result)
+        } catch let e as Issue where e.allowsLegacy {
+            let initCall = request(endpoint, method: "initialize", id: "init", protocolVersion: nil, session: nil, params: [
+                "protocolVersion": legacyVersions[0],
+                "capabilities": [String: String](),
+                "clientInfo": ["name": "SkillType", "version": "1.0"]
+            ])
+            let (info, session) = try await send(client, initCall, id: "init")
+            guard let negotiated = info["protocolVersion"] as? String, legacyVersions.contains(negotiated) else { throw Issue.invalid }
+            let notify = request(endpoint, method: "notifications/initialized", id: nil, protocolVersion: negotiated, session: session, params: nil)
+            _ = try await send(client, notify, id: nil)
+            let call = request(endpoint, method: "tools/list", id: "tools-legacy", protocolVersion: negotiated, session: session, params: nil)
+            let (result, _) = try await send(client, call, id: "tools-legacy")
+            return try names(in: result)
+        }
+    }
+
+    static func request(_ url: URL, method: String, id: String?, protocolVersion: String?,
+                        session: String?, params: [String: Any]?) -> URLRequest {
+        var output = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        output.httpMethod = "POST"
+        output.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        output.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        if let protocolVersion { output.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version") }
+        if protocolVersion == version { output.setValue(method, forHTTPHeaderField: "Mcp-Method") }
+        if let session { output.setValue(session, forHTTPHeaderField: "Mcp-Session-Id") }
+        var body: [String: Any] = ["jsonrpc": "2.0", "method": method]
+        if let id { body["id"] = id }
+        if let params { body["params"] = params }
+        output.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        return output
+    }
+
+    private static func send(_ client: URLSession, _ request: URLRequest, id: String?) async throws -> ([String: Any], String?) {
+        let (bytes, response) = try await client.bytes(for: request)
+        guard let reply = response as? HTTPURLResponse else { throw Issue.invalid }
+        switch reply.statusCode {
+        case 200...299: break
+        case 300...399: throw Issue.redirected
+        case 401, 403: throw Issue.authentication
+        default: throw Issue.unavailable(reply.statusCode)
+        }
+        let rawSession = reply.value(forHTTPHeaderField: "Mcp-Session-Id")
+        let session = rawSession.flatMap { value in
+            value.utf8.count <= 512 && value.utf8.allSatisfy { (0x21...0x7e).contains($0) } ? value : nil
+        }
+        guard let id else { return ([:], session) }
+        let type = reply.mimeType?.lowercased()
+        guard type == "application/json" || type == "text/event-stream" else { throw Issue.invalid }
+        var body = Data(), pending = Data()
+        var count = 0
+        for try await byte in bytes {
+            count += 1
+            guard count <= maximum else { throw Issue.tooLarge }
+            if type == "text/event-stream" {
+                pending.append(byte)
+                if pending.suffix(2).elementsEqual([10, 10]) || pending.suffix(4).elementsEqual([13, 10, 13, 10]) {
+                    if let result = try serverEvent(pending, id: id) { return (result, session) }
+                    pending.removeAll(keepingCapacity: true)
+                }
+            } else { body.append(byte) }
+        }
+        if type == "text/event-stream", let result = try serverEvent(pending, id: id) { return (result, session) }
+        if type == "application/json", let result = try rpc(body, id: id) { return (result, session) }
+        throw Issue.invalid
+    }
+
+    static func serverEvent(_ data: Data, id: String) throws -> [String: Any]? {
+        guard let event = String(data: data, encoding: .utf8) else { throw Issue.invalid }
+        let parts = event.components(separatedBy: "\n").map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 }
+        let encoded = parts.compactMap { line -> String? in
+            guard line.hasPrefix("data:") else { return nil }
+            let value = line.dropFirst(5)
+            return value.hasPrefix(" ") ? String(value.dropFirst()) : String(value)
+        }.joined(separator: "\n")
+        return encoded.isEmpty ? nil : try rpc(Data(encoded.utf8), id: id)
+    }
+
+    static func rpc(_ data: Data, id: String) throws -> [String: Any]? {
+        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              obj["jsonrpc"] as? String == "2.0" else { throw Issue.invalid }
+        if let error = obj["error"] as? [String: Any], obj["id"] as? String == id || obj["id"] is NSNull {
+            throw Issue.rpc(error["code"] as? Int ?? 0)
+        }
+        guard obj["id"] as? String == id else { return nil }
+        guard let result = obj["result"] as? [String: Any] else { throw Issue.invalid }
+        return result
+    }
+
+    static func names(in result: [String: Any]) throws -> [String] {
+        guard let tools = result["tools"] as? [[String: Any]] else { throw Issue.invalid }
+        let valid = tools.prefix(50).compactMap { tool -> String? in
+            guard let name = tool["name"] as? String, !name.isEmpty, name.utf8.count <= 128,
+                  name.unicodeScalars.allSatisfy({ (0x21...0x7e).contains($0.value) }) else { return nil }
+            return name
+        }
+        guard valid.count == min(50, tools.count) else { throw Issue.invalid }
+        return valid
     }
 }
 
