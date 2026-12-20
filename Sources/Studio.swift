@@ -80,7 +80,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     func export(_ draft: Draft) {
         guard require(.standard) else { return }; let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = "SkillType transcript.txt"
+        panel.nameFieldStringValue = "UtterDraft transcript.txt"
         if panel.runModal() == .OK, let url = panel.url {
             do { try draft.text.write(to: url, atomically: true, encoding: .utf8); message = "Transcript exported." }
             catch { notify(error.localizedDescription) }
@@ -226,7 +226,7 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     private func permissionDenied() {
         setPhase(.idle); target = nil; external = false
         showWindow?()
-        notify("Allow SkillType in System Settings → Privacy & Security → Microphone, then start again. You can also import an audio file.")
+        notify("Allow UtterDraft in System Settings → Privacy & Security → Microphone, then start again. You can also import an audio file.")
     }
 
     private func put(_ draft: Draft) throws {
