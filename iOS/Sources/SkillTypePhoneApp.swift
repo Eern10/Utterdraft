@@ -91,7 +91,7 @@ private struct SkillTypeIntro: View {
                 .accessibilityHidden(true)
             VStack(spacing: 13) {
                 SkillTypeMark().scaleEffect(1.45).padding(10)
-                Text("SkillType")
+                Text("UtterDraft")
                     .font(.system(.largeTitle, design: .default, weight: .bold))
                     .foregroundStyle(.white)
             }
@@ -175,7 +175,7 @@ struct SkillTypeHome: View {
         page {
             HStack(spacing: 10) {
                 SkillTypeMark()
-                Text("SkillType").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text("UtterDraft").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 themeToggle
             }
@@ -273,7 +273,7 @@ struct SkillTypeHome: View {
                     feature("AI Connectors", "Set up Claude, ChatGPT and Gemini with MCP.")
                 }
                 NavigationLink { KeyboardGuide() } label: {
-                    feature("Keyboard", "Set up the SkillType typing keyboard.")
+                    feature("Keyboard", "Set up the UtterDraft typing keyboard.")
                 }
             }
             .buttonStyle(.plain)
@@ -375,7 +375,7 @@ private struct PhoneMCPHub: View {
                 Text("Check a server and find the setup steps for your AI app.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-            Section("Use AI in SkillType") {
+            Section("Use AI in UtterDraft") {
                 NavigationLink {
                     PhoneLiveAIScreen()
                 } label: {
@@ -483,7 +483,7 @@ private struct PhoneMCPCheckScreen: View {
             Button("Check endpoint") { start() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("SkillType will request a list of tools from \(PhoneMCPProbe.endpoint(address)?.host ?? "the server"). No notes, audio, or transcripts are sent.")
+            Text("UtterDraft will request a list of tools from \(PhoneMCPProbe.endpoint(address)?.host ?? "the server"). No notes, audio, or transcripts are sent.")
         }
     }
 
@@ -570,7 +570,7 @@ private enum PhoneMCPProbe {
         defer { client.invalidateAndCancel() }
         do {
             let call = request(endpoint, method: "tools/list", id: "tools-current", protocolVersion: version, session: nil, params: [
-                "_meta": ["io.modelcontextprotocol/clientInfo": ["name": "SkillType", "version": "1.0"]]
+                "_meta": ["io.modelcontextprotocol/clientInfo": ["name": "UtterDraft", "version": "1.0"]]
             ])
             let (result, _) = try await send(client, call, id: "tools-current")
             return try names(in: result)
@@ -578,7 +578,7 @@ private enum PhoneMCPProbe {
             let initCall = request(endpoint, method: "initialize", id: "init", protocolVersion: nil, session: nil, params: [
                 "protocolVersion": legacyVersions[0],
                 "capabilities": [String: String](),
-                "clientInfo": ["name": "SkillType", "version": "1.0"]
+                "clientInfo": ["name": "UtterDraft", "version": "1.0"]
             ])
             let (info, session) = try await send(client, initCall, id: "init")
             guard let negotiated = info["protocolVersion"] as? String, legacyVersions.contains(negotiated) else { throw Issue.invalid }
@@ -679,11 +679,11 @@ struct KeyboardGuide: View {
         List {
             Section("Set up the keyboard") {
                 Text("1. Open Settings → General → Keyboard → Keyboards.")
-                Text("2. Tap Add New Keyboard and select SkillType.")
-                Text("3. In a text field, use the globe key to switch to SkillType.")
+                Text("2. Tap Add New Keyboard and select UtterDraft.")
+                Text("3. In a text field, use the globe key to switch to UtterDraft.")
             }
             Section("Typing only") {
-                Text("The keyboard doesn’t use the microphone or need Full Access. To dictate, open Dictation in the SkillType app, then copy or share your transcript.")
+                Text("The keyboard doesn’t use the microphone or need Full Access. To dictate, open Dictation in the UtterDraft app, then copy or share your transcript.")
             }
         }
         .navigationTitle("Keyboard")
@@ -1493,7 +1493,7 @@ struct WritingLibrary: View {
                 Section { Text("In Dictation, choose Apply dictionary corrections to update the editable transcript. Original saved transcripts are unchanged.").font(.footnote) }
             }
             if kind == .notes {
-                Section { Text("SkillType doesn’t join or record meetings automatically. Notes may be included in device backups.").font(.footnote) }
+                Section { Text("UtterDraft doesn’t join or record meetings automatically. Notes may be included in device backups.").font(.footnote) }
             }
             Section("Saved") {
                 ForEach(tools.items(kind).filter {
@@ -1672,7 +1672,7 @@ struct NotetakerHome: View {
                 }.listRowBackground(card)
             }
             Section {
-                Text("Record only with everyone’s consent. SkillType records in the foreground only and uses on-device transcription.")
+                Text("Record only with everyone’s consent. UtterDraft records in the foreground only and uses on-device transcription.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -1787,7 +1787,7 @@ private struct PhoneMeetingProviderSection: View {
         } header: {
             Text("Join a meeting")
         } footer: {
-            Text("No calendar connection required. SkillType opens the provider; it doesn’t join on your behalf.")
+            Text("No calendar connection required. UtterDraft opens the provider; it doesn’t join on your behalf.")
         }
     }
 
@@ -1838,7 +1838,7 @@ private struct PhoneManualMeeting: View {
                                   "Copy the Join link from your Microsoft Teams invitation. If you only have an ID and passcode, enter those directly in Teams.")
                         .accessibilityIdentifier("skilltype.meeting.inviteHint")
                 } else {
-                    Text("You’ll finish joining in \(provider.displayName) or your browser. This link isn’t saved by SkillType.")
+                    Text("You’ll finish joining in \(provider.displayName) or your browser. This link isn’t saved by UtterDraft.")
                 }
             }.listRowBackground(card)
             Section {
@@ -1848,7 +1848,7 @@ private struct PhoneManualMeeting: View {
                     Label("Write or browse meeting notes", systemImage: "note.text")
                 }
             } footer: {
-                Text("Notes are separate. SkillType doesn’t record audio from \(provider.displayName).")
+                Text("Notes are separate. UtterDraft doesn’t record audio from \(provider.displayName).")
             }.listRowBackground(card)
         }
         .scrollContentBackground(.hidden)
@@ -1889,7 +1889,7 @@ private struct PhoneMeetingJoinButton: View {
             }
             Button("Cancel", role: .cancel) { pendingJoin = nil }
         } message: { next in
-            Text("This opens \(next.provider.displayName). You still choose whether to join. SkillType never starts a recording.")
+            Text("This opens \(next.provider.displayName). You still choose whether to join. UtterDraft never starts a recording.")
         }
         .alert("Couldn’t open the meeting link", isPresented: $openFailed) {
             Button("OK", role: .cancel) {}
@@ -1987,7 +1987,7 @@ private struct PhoneCalendarSection: View {
                         }
                     }
                     if selectedCalendar.isEmpty {
-                        Text("Choose the calendar you want SkillType to read.")
+                        Text("Choose the calendar you want UtterDraft to read.")
                     } else if calendar.meetings.isEmpty {
                         Text("No timed meetings in the next 14 days.")
                     } else {
@@ -2019,7 +2019,7 @@ private struct PhoneCalendarSection: View {
                     if calendar.requesting { ProgressView("Requesting access…") }
                     else { Label("Connect Calendar", systemImage: "calendar") }
                 }.disabled(calendar.requesting)
-                Text("iOS asks for full Calendar access. SkillType only reads events from the calendar you choose. It never changes, joins or records meetings automatically.")
+                Text("iOS asks for full Calendar access. UtterDraft only reads events from the calendar you choose. It never changes, joins or records meetings automatically.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if !remembered.isEmpty {
@@ -2038,7 +2038,7 @@ private struct PhoneCalendarSection: View {
                 let meetings = calendar.meetings
                 reminders.schedule(meetings, lead: lead, requestPermission: true)
             }
-            Text("Reminders use the last events SkillType synced. Open Meetings again after a calendar change. A reminder never opens or records a meeting.")
+            Text("Reminders use the last events UtterDraft synced. Open Meetings again after a calendar change. A reminder never opens or records a meeting.")
                 .font(.footnote).foregroundStyle(.secondary)
             if let message = reminders.message {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
@@ -2093,7 +2093,7 @@ private final class PhoneMeetingReminders: ObservableObject {
             guard !Task.isCancelled else { return }
             guard granted else {
                 center.removePendingNotificationRequests(withIdentifiers: existing.map(\.identifier))
-                message = "Notifications are off. Allow SkillType notifications in iPhone Settings."
+                message = "Notifications are off. Allow UtterDraft notifications in iPhone Settings."
                 return
             }
 
@@ -2114,7 +2114,7 @@ private final class PhoneMeetingReminders: ObservableObject {
                 guard interval > 0 else { continue }
                 let content = UNMutableNotificationContent()
                 content.title = "Upcoming meeting"
-                content.body = "Open SkillType to see your meeting details."
+                content.body = "Open UtterDraft to see your meeting details."
                 do {
                     try await center.add(UNNotificationRequest(
                         identifier: id,
@@ -2150,11 +2150,11 @@ private struct PhoneLiveAIScreen: View {
                 Section("Private gateway pairing") {
                     TextField("https://your-gateway.example", text: $address)
                         .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    SecureField("SkillType pairing code", text: $code)
+                    SecureField("UtterDraft pairing code", text: $code)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Save pairing") { pair() }
                         .disabled(PhoneLiveAI.apiURL(address) == nil || !PhoneLiveAI.validCode(code))
-                    Text("Pair once with your own HTTPS gateway. Use a SkillType pairing code, not a provider API key.")
+                    Text("Pair once with your own HTTPS gateway. Use a UtterDraft pairing code, not a provider API key.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             } else {
@@ -2173,7 +2173,7 @@ private struct PhoneLiveAIScreen: View {
                         Text("Gemini").tag("gemini")
                     }.disabled(sending)
                     TextField("Type a prompt", text: $prompt, axis: .vertical).lineLimit(3...6).disabled(sending)
-                    Button("Use a sample prompt") { prompt = "Reply in one sentence: SkillType is connected." }.disabled(sending)
+                    Button("Use a sample prompt") { prompt = "Reply in one sentence: UtterDraft is connected." }.disabled(sending)
                     Button {
                         confirm = true
                     } label: {
