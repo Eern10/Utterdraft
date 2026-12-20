@@ -69,6 +69,7 @@ struct StudioView: View {
     @State private var showTour = false
     @State private var editing: Draft?
     @State private var removing: Draft?
+    @State private var showingTranscriptReview = false
     @State private var query = ""
     @State private var microphoneAccess = AVCaptureDevice.authorizationStatus(for: .audio)
     @State private var insertionAccess = AXIsProcessTrusted()
@@ -254,6 +255,30 @@ struct StudioView: View {
                     Button { app.export(draft) } label: { Image(systemName: "square.and.arrow.up") }.buttonStyle(ActionStyle()).help("Export as a text file").accessibilityLabel("Export transcript")
                     Button { editing = draft } label: { Label("Edit", systemImage: "pencil") }.buttonStyle(ActionStyle())
                     Button { app.copy(draft.text) } label: { Label("Copy text", systemImage: "doc.on.doc") }.buttonStyle(ActionStyle()).disabled(draft.text.isEmpty)
+                }
+                DisclosureGroup("Transcript Review", isExpanded: $showingTranscriptReview) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Review privately on this Mac. Suggestions never replace the saved text until you choose them.")
+                            .font(.callout).foregroundStyle(Color.muted)
+                        Button { app.reviewTranscript(draft) } label: {
+                            Label(app.reviewingTranscript ? "Reviewing…" : "Review with AI", systemImage: "sparkles")
+                        }.buttonStyle(ActionStyle()).disabled(draft.text.isEmpty || app.busy || app.reviewingTranscript)
+                        if let proposal = app.transcriptProposal, proposal.draftID == draft.id, proposal.baseline == draft.text {
+                            Text(proposal.source).font(.caption).foregroundStyle(Color.muted)
+                            Text(proposal.candidate).textSelection(.enabled)
+                            HStack {
+                                Button("Use suggestion") { app.useTranscriptProposal(proposal) }.buttonStyle(ActionStyle()).disabled(app.busy)
+                                Button("Keep current") { app.dismissTranscriptProposal() }.buttonStyle(.link)
+                            }
+                        }
+                        if let alternate = draft.transcriptRetry {
+                            Divider()
+                            Text("Alternate transcript · second local pass").font(.caption).foregroundStyle(Color.muted)
+                            Text(alternate).textSelection(.enabled)
+                            Button("Copy alternate") { app.copy(alternate) }.buttonStyle(ActionStyle())
+                        }
+                        Toggle("Retry short, unclear Studio takes once", isOn: $app.retryRoughTakes).disabled(app.busy)
+                    }.padding(.top, 7)
                 }
             }
         }
