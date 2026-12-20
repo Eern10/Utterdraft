@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private var transcript = ""
     private var transformText = ""
     private var page = Page.Home
+    private val backStack = mutableListOf<Page>()
     private var message = "Tap Start dictation when you’re ready."
     private lateinit var action: Button
     private lateinit var status: TextView
@@ -62,21 +63,25 @@ class MainActivity : Activity() {
         super.onCreate(state)
         transcript = state?.getString("draft").orEmpty()
         page = state?.getString("page")?.let { runCatching { Page.valueOf(it) }.getOrNull() } ?: Page.Home
+        state?.getStringArrayList("backStack")?.mapNotNullTo(backStack) { name ->
+            runCatching { Page.valueOf(name) }.getOrNull()
+        }
         show()
         if (state == null && android.animation.ValueAnimator.areAnimatorsEnabled() && !intent.getBooleanExtra("skipIntro",false)) intro()
     }
     override fun onSaveInstanceState(state: Bundle) {
         state.putString("draft", transcript)
         state.putString("page", page.name)
+        state.putStringArrayList("backStack", ArrayList(backStack.map { it.name }))
         super.onSaveInstanceState(state)
     }
     @Deprecated("Legacy back preserved for Android 12")
     override fun onBackPressed() {
-        if (page == Page.Home) super.onBackPressed() else go(Page.Home)
+        if (page == Page.Home) super.onBackPressed() else navigateBack()
     }
 
     private var backRegistered = false
-    private val systemBack by lazy { android.window.OnBackInvokedCallback { go(Page.Home) } }
+    private val systemBack by lazy { android.window.OnBackInvokedCallback { navigateBack() } }
 
     private fun syncSystemBack() {
         if (android.os.Build.VERSION.SDK_INT < 33) return
@@ -148,7 +153,19 @@ class MainActivity : Activity() {
         tile.addView(text("›",23f,accent,true))
         content.add(tile,10)
     }
-    private fun go(target: Page) {
+    private fun navigateBack() = showPage(backStack.removeLastOrNull() ?: Page.Home)
+
+    private fun go(target: Page, tab: Boolean = false) {
+        if (target == page) return
+        if (tab || target == Page.Home) {
+            backStack.clear()
+        } else {
+            backStack.add(page)
+        }
+        showPage(target)
+    }
+
+    private fun showPage(target: Page) {
         if (recognizer!=null && target!=Page.Dictation) {
             val previous=recognizer
             recognizer=null; waiting=false
@@ -212,7 +229,7 @@ class MainActivity : Activity() {
                 background=pressable(if(selected) if(dark) Color.rgb(20,65,56) else mint else card,14)
                 addView(text(icon,20f,if(selected) accent else muted,true))
                 addView(text(label,12f,if(selected) accent else muted,selected))
-                setOnClickListener { go(target) }
+                setOnClickListener { go(target, tab = true) }
             }
             bar.addView(tab, LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin=dp(2);rightMargin=dp(2) })
         }
