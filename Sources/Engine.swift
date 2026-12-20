@@ -57,13 +57,13 @@ struct LocalEngine {
         let duration = try inspect(audio)
         guard FileManager.default.isExecutableFile(atPath: executable.path),
               FileManager.default.fileExists(atPath: model.path) else {
-            throw AppIssue("The bundled speech engine is missing. Reopen a complete copy of SkillType.")
+            throw AppIssue("The bundled speech engine is missing. Reopen a complete copy of UtterDraft.")
         }
         var vadArguments: [String] = []
         if requireSpeech {
             let vadModel = modelDirectoryVAD
             guard FileManager.default.isReadableFile(atPath: vadModel.path) else {
-                throw AppIssue("The speech detector is missing. Reinstall a complete copy of SkillType.")
+                throw AppIssue("The speech detector is missing. Reinstall a complete copy of UtterDraft.")
             }
             // Keep short words and surrounding context. Never decode a mic take
             // without VAD when a VAD-enabled attempt finds no speech.
