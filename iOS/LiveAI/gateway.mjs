@@ -39,6 +39,7 @@ export function createGateway(env = process.env, fetcher = fetch, clock = Date.n
   const expected = digest('Bearer ' + token);
   let allocated = 0, windowStart = clock(), inflight = 0;
   const server = createServer(async (req, res) => {
+    if (req.method === 'GET' && req.url === '/healthz') return reply(res, 200, { ok: true });
     const route = '/v1/ai/generate';
     if (req.url !== route || req.method !== 'POST') return reply(res, 404, { error: 'not_found' });
     if (!timingSafeEqual(digest(req.headers.authorization ?? ''), expected)) return reply(res, 401, { error: 'invalid_pairing_code' });
