@@ -1,6 +1,6 @@
-<img src="docs/showcase/skilltype-header.svg" alt="SkillType · From spoken thought to usable text" width="960" />
+<img src="docs/showcase/skilltype-header.svg" alt="UtterDraft · From spoken thought to usable text" width="960" />
 
-# SkillType
+# UtterDraft
 
 A native voice workspace for **recording, reviewing, and reusing speech**. This repository contains separate projects for Mac, iPhone, and Android.
 
@@ -24,9 +24,9 @@ A native voice workspace for **recording, reviewing, and reusing speech**. This 
 
 ---
 
-## SkillType for Mac
+## UtterDraft for Mac
 
-SkillType turns speech into editable text on Apple silicon Macs running macOS 14 or later. The installer includes the multilingual speech model. Dictation, cleanup, phrase replacements, and history work offline.
+UtterDraft turns speech into editable text on Apple silicon Macs running macOS 14 or later. The installer includes the multilingual speech model. Dictation, cleanup, phrase replacements, and history work offline.
 
 ## Use the three modes
 
@@ -44,11 +44,11 @@ Offline recognition is the default. During microphone dictation, the studio prev
 
 ## First use
 
-Open the disk image and drag SkillType into Applications. Quit the earlier Stilltype prototype before opening SkillType. The upgrade keeps its application identifier, preferences, and existing draft location. The app and installer in this delivery are locally signed pilot builds.
+Open the disk image and drag UtterDraft into Applications. Quit the earlier Stilltype prototype before opening UtterDraft. The upgrade keeps its application identifier, preferences, and existing draft location. The app and installer in this delivery are locally signed pilot builds.
 
 **Try it before giving microphone access.** Choose **File → Transcribe Sample**. The app transcribes an 11-second excerpt from John F. Kennedy’s inaugural address and saves a draft in History. You can edit, restore the original, copy the text, export a text file, or delete the draft.
 
-**Dictate your own message.** Choose **Record** and allow microphone access. Speak after the indicator changes to **Recording**, then choose **Finish recording**. For another app, open **Preferences**, enable SkillType in macOS Accessibility settings, and place your cursor in a text field. Press **Option–Shift–Space** to start and press again to finish. Preferences also offers **Hold to talk**, which finishes when you release the shortcut. Another shortcut is available if your preferred combination is taken. A floating indicator shows capture and processing without taking keyboard focus.
+**Dictate your own message.** Choose **Record** and allow microphone access. Speak after the indicator changes to **Recording**, then choose **Finish recording**. For another app, open **Preferences**, enable UtterDraft in macOS Accessibility settings, and place your cursor in a text field. Press **Option–Shift–Space** to start and press again to finish. Preferences also offers **Hold to talk**, which finishes when you release the shortcut. Another shortcut is available if your preferred combination is taken. A floating indicator shows capture and processing without taking keyboard focus.
 
 **Choose how much editing to apply.** Original keeps the recognizer’s wording, with any personal phrase rules you added. Light cleanup removes isolated English filler sounds such as “um” and “uh” when English is selected. Open **Edit → Original recognition** within a transcript to compare or restore the raw result. Speech recognition itself can add punctuation or mishear words.
 
