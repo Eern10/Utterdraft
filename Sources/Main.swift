@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         studio = Studio(root: base.appendingPathComponent("Stilltype/Drafts", isDirectory: true), engine: engine)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 888, height: 592),
                           styleMask: [.titled,.closable,.resizable,.miniaturizable], backing: .buffered, defer: false)
-        window.title = "SkillType"
+        window.title = "UtterDraft"
         window.isReleasedWhenClosed = false
         window.backgroundColor = NSColor(Color.paper)
         window.appearance = NSAppearance(named: .aqua)
@@ -73,8 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(menuItem("Preferences…", #selector(preferences), ","))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide SkillType", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Quit SkillType", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Hide UtterDraft", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit UtterDraft", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appSection.submenu = appMenu
 
         let file = NSMenu(title: "File")
@@ -91,11 +91,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
-        menu.addItem(menuItem("Open SkillType", #selector(showStudio)))
+        menu.addItem(menuItem("Open UtterDraft", #selector(showStudio)))
         recordItem = menuItem("Start recording", #selector(toggleRecording)); menu.addItem(recordItem)
         menu.addItem(menuItem("Preferences…", #selector(preferences)))
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit SkillType", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit UtterDraft", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         updateMenu(.idle)
     }
@@ -113,9 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             indicator.setFrameOrigin(NSPoint(x: area.midX - indicator.frame.width / 2, y: area.minY + 18))
             indicator.orderFrontRegardless()
         } else { indicator.orderOut(nil) }
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "SkillType")
+        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "UtterDraft")
         item.button?.title = title
-        item.button?.toolTip = title.isEmpty ? "SkillType · Ready" : "SkillType ·" + title
+        item.button?.toolTip = title.isEmpty ? "UtterDraft · Ready" : "UtterDraft ·" + title
         recordItem.title = phase == .recording ? "Finish recording" : "Start recording"
         recordItem.isEnabled = phase == .recording || phase == .idle
         if quitAfterSave && phase == .idle { NSApp.reply(toApplicationShouldTerminate: true) }
