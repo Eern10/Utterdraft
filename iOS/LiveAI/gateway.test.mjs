@@ -21,6 +21,9 @@ test('paired gateway: 3 adapters, no unauthenticated upstream, rate limit, no le
   await once(svc,'listening');
   try {
     const base = 'http://127.0.0.1:' + svc.address().port;
+    const health = await fetch(base + '/healthz');
+    assert.deepEqual(await health.json(), { ok: true });
+    assert.equal(calls.length, 0);
     const send = (data, valid = true) => fetch(base + '/v1/ai/generate', { method:'POST',
       headers:{'content-type':'application/json',authorization:'Bearer '+(valid ? token : 'wrong')},
       body:JSON.stringify(data) });
