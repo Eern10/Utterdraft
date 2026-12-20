@@ -125,12 +125,12 @@ struct StudioView: View {
             Button("Delete", role: .destructive) { if let removing { app.delete(removing) }; removing = nil }
             Button("Cancel", role: .cancel) { removing = nil }
         } message: { Text("Its transcript and any remaining audio will be removed from this Mac.") }
-        .alert(item: $app.notice) { value in Alert(title: Text("SkillType"), message: Text(value.text), dismissButton: .default(Text("OK"))) }
+        .alert(item: $app.notice) { value in Alert(title: Text("UtterDraft"), message: Text(value.text), dismissButton: .default(Text("OK"))) }
     }
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) { Mark(); Text("SkillType").font(.system(size: 23, weight: .semibold, design: .serif)) }
+            HStack(spacing: 9) { Mark(); Text("UtterDraft").font(.system(size: 23, weight: .semibold, design: .serif)) }
                 .padding(.bottom, 36)
             ScrollView { VStack(alignment: .leading, spacing: 0) {
             ForEach(Page.allCases, id: \.self) { page in
@@ -327,7 +327,7 @@ struct StudioView: View {
                 Toggle("Higher accuracy model (Whisper Turbo)", isOn: $app.preferQualitySpeech)
                     .disabled(!app.qualitySpeechAvailable || app.busy)
                 Text(app.qualitySpeechAvailable ?
-                     "Whisper Turbo runs on this Mac. It can take longer; if it can’t finish, SkillType retries with Base." :
+                     "Whisper Turbo runs on this Mac. It can take longer; if it can’t finish, UtterDraft retries with Base." :
                      "Whisper Turbo is optional and isn’t installed on this Mac.")
                     .font(.callout).foregroundStyle(Color.muted)
                 Toggle("Background noise reduction (offline)", isOn: $app.reduceNoise)
@@ -340,7 +340,7 @@ struct StudioView: View {
                 Text(app.shortcutOK ? (app.holdToTalk ? "Hold your shortcut while speaking. Release it to finish." : "Press once to record and again to finish, even in another app.") : "This shortcut is in use. Choose the other shortcut or use Record in the studio.").font(.callout).foregroundStyle(Color.muted)
                 Divider()
                 Toggle("Insert into the original text field", isOn: $app.autoInsert).toggleStyle(.switch)
-                Text("For shortcut recordings, SkillType checks that the same field and cursor are still selected. If insertion is unavailable, your transcript opens here for review.").font(.callout).foregroundStyle(Color.muted)
+                Text("For shortcut recordings, UtterDraft checks that the same field and cursor are still selected. If insertion is unavailable, your transcript opens here for review.").font(.callout).foregroundStyle(Color.muted)
                 Button("Accessibility settings…") {
                     let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
                     _ = AXIsProcessTrustedWithOptions(prompt)
@@ -348,7 +348,7 @@ struct StudioView: View {
                 }.buttonStyle(ActionStyle())
                 Divider()
                 SmallLabel(text: "Local storage")
-                Text("Transcripts stay in History until you delete them. SkillType removes the recording after saving its transcript. Unfinished recordings stay on this Mac so you can retry them.").font(.callout).foregroundStyle(Color.muted)
+                Text("Transcripts stay in History until you delete them. UtterDraft removes the recording after saving its transcript. Unfinished recordings stay on this Mac so you can retry them.").font(.callout).foregroundStyle(Color.muted)
                 if let root = app.library?.root {
                     Button("Show library in Finder") { NSWorkspace.shared.open(root) }.buttonStyle(ActionStyle())
                 }
