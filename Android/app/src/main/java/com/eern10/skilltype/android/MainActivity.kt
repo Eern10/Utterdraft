@@ -19,102 +19,351 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
+
 class MainActivity : Activity() {
+    private enum class Page { Home, Dictation, History, Meetings, Tools, Notes, Scratchpad, Dictionary, Snippets, Style, Transforms, Insights, Keyboard }
     private val prefs by lazy { getSharedPreferences("skilltype", MODE_PRIVATE) }
     private var recognizer: SpeechRecognizer? = null
     private var waiting = false
     private var transcript = ""
+    private var transformText = ""
+    private var page = Page.Home
     private var message = "Tap Start dictation when you’re ready."
     private lateinit var action: Button
     private lateinit var status: TextView
+    private lateinit var screen: FrameLayout
+    private lateinit var content: LinearLayout
+    private val night = Color.rgb(13,25,24)
+    private val paper = Color.rgb(247,245,239)
+    private val forest = Color.rgb(21,37,34)
+    private val teal = Color.rgb(8,102,90)
+    private val mint = Color.rgb(221,241,232)
+    private val dark get() = when(prefs.getString("appearance", null)) {
+        "Dark" -> true
+        "Light" -> false
+        else -> if(prefs.contains("dark")) prefs.getBoolean("dark", false)
+        else (resources.configuration.uiMode and 0x30) == 0x20
+    }
+    private val ink get() = if (dark) Color.rgb(244,248,246) else forest
+    private val accent get() = if (dark) mint else teal
+    private val muted get() = if (dark) Color.rgb(180,202,194) else Color.rgb(79,101,94)
+    private val surface get() = if (dark) night else paper
+    private val card get() = if (dark) Color.rgb(29,47,43) else Color.WHITE
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         transcript = state?.getString("draft").orEmpty()
+        page = state?.getString("page")?.let { runCatching { Page.valueOf(it) }.getOrNull() } ?: Page.Home
         show()
+        if (state == null && android.animation.ValueAnimator.areAnimatorsEnabled() && !intent.getBooleanExtra("skipIntro",false)) intro()
     }
-
     override fun onSaveInstanceState(state: Bundle) {
         state.putString("draft", transcript)
+        state.putString("page", page.name)
         super.onSaveInstanceState(state)
     }
+    @Deprecated("Legacy back preserved for Android 12")
+    override fun onBackPressed() {
+        if(page == Page.Home) super.onBackPressed()
+        else go(if(page in listOf(Page.Notes,Page.Scratchpad,Page.Dictionary,Page.Snippets,Page.Style,Page.Transforms,Page.Insights,Page.Keyboard)) Page.Tools else Page.Home)
+    }
 
+    private fun rounded(fill: Int, radius: Int) = GradientDrawable().apply {
+        setColor(fill); cornerRadius = dp(radius).toFloat()
+    }
+    private fun pressable(fill: Int, radius: Int) = RippleDrawable(
+        ColorStateList.valueOf(0x2278998c), rounded(fill,radius), null
+    )
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    private fun text(value: String, size: Float, color: Int = ink, bold: Boolean = false) =
+        TextView(this).apply {
+            text = value; textSize = size; setTextColor(color)
+            if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+    private fun LinearLayout.add(view: View, top: Int = 0) = addView(view,
+        LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(top) })
+    private fun LinearLayout.pad(x: Int, y: Int) = setPadding(dp(x),dp(y),dp(x),dp(y))
+    private fun pill(title: String, fill: Int, foreground: Int, height: Int = 48, run: () -> Unit) =
+        Button(this).apply {
+            text = title; isAllCaps = false; textSize = 15f; setTextColor(foreground)
+            typeface = Typeface.create("sans-serif",Typeface.BOLD)
+            background = pressable(fill,17); minHeight=dp(height); minimumHeight=dp(height)
+            setPadding(dp(12),dp(7),dp(12),dp(7)); elevation=0f; stateListAnimator=null
+            setOnClickListener { run() }
+        }
+    private fun mark(size: Int = 44) = object : View(this) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        init { layoutParams = LinearLayout.LayoutParams(dp(size),dp(size)); importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO }
+        override fun onDraw(c: Canvas) {
+            super.onDraw(c)
+            paint.color = teal
+            c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),width*.30f,height*.30f,paint)
+            paint.color = Color.WHITE
+            val scale=width/44f
+            for ((index, h) in listOf(9,16,24,16,9).withIndex()) {
+                val x=(10.5f+index*5f)*scale; val top=(22-h/2f)*scale
+                c.drawRoundRect(x,top,x+3*scale,top+h*scale,2*scale,2*scale,paint)
+            }
+        }
+    }
+    private fun heading(title: String, detail: String? = null) {
+        content.add(text(title,32f,bold=true).apply { isAccessibilityHeading=true })
+        if(detail != null) content.add(text(detail,15f,muted),5)
+    }
+    private fun feature(title: String, detail: String, highlighted: Boolean = false, run: () -> Unit) {
+        val tile=row().apply {
+            pad(16,12); minimumHeight=dp(70)
+            background=pressable(if(highlighted) if(dark) Color.rgb(20,65,56) else mint else card,18)
+            isFocusable=true; contentDescription="$title. $detail"; setOnClickListener { run() }
+        }
+        val labels=column().apply {
+            add(text(title,16f,bold=true)); add(text(detail,13f,muted),3)
+        }
+        tile.addView(labels, LinearLayout.LayoutParams(0,-2,1f))
+        tile.addView(text("›",23f,accent,true))
+        content.add(tile,10)
+    }
+    private fun go(target: Page) {
+        if (recognizer!=null && target!=Page.Dictation) {
+            val previous=recognizer
+            recognizer=null; waiting=false
+            previous?.cancel(); previous?.destroy()
+            message="Dictation stopped. Your last transcript is unchanged."
+        }
+        if(target==Page.Transforms && page!=Page.Transforms) transformText=transcript
+        page=target
+        show()
+    }
     private fun show() {
-        val dark = prefs.getBoolean("dark", false)
-        val ink = Color.parseColor(if (dark) "#F4F6F3" else "#182522")
-        val teal = Color.parseColor(if (dark) "#79E1CF" else "#00665B")
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            setBackgroundColor(Color.parseColor(if (dark) "#121A18" else "#FAF8F2"))
+        window.statusBarColor=Color.TRANSPARENT
+        window.navigationBarColor=Color.TRANSPARENT
+        screen=FrameLayout(this).apply { setBackgroundColor(surface) }
+        val layout=column()
+        val scroll=ScrollView(this).apply { isFillViewport=false; clipToPadding=false }
+        content=column().apply { setPadding(dp(24),dp(14),dp(24),dp(24)) }
+        scroll.addView(content)
+        layout.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        screen.addView(layout,FrameLayout.LayoutParams(-1,-1))
+        screen.setOnApplyWindowInsetsListener { _, insets ->
+            val bars=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+            val keyboard=insets.getInsets(android.view.WindowInsets.Type.ime())
+            layout.setPadding(bars.left,bars.top,bars.right,maxOf(bars.bottom,keyboard.bottom)); insets
         }
-        val scroll = ScrollView(this).apply {
-            addView(root)
-            setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
+        setContentView(screen)
+        val mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if(dark) 0 else mask,mask)
+        when(page) {
+            Page.Home -> home()
+            Page.Dictation -> dictation()
+            Page.History -> historyPage()
+            Page.Meetings -> meetings()
+            Page.Tools -> toolsPage()
+            Page.Notes -> savedText("Notetaker","Write or paste meeting notes. Saved on this phone.","notes",true)
+            Page.Scratchpad -> savedText("Scratchpad","A place for thoughts you want to keep.","scratchpad",true)
+            Page.Dictionary -> savedText("Dictionary","Save names and technical terms, one per line. These don’t change speech recognition yet.","dictionary",true)
+            Page.Snippets -> savedText("Snippets","Save reusable text here, then copy it when you need it.","snippets",true)
+            Page.Style -> style()
+            Page.Transforms -> transforms()
+            Page.Insights -> insights()
+            Page.Keyboard -> {
+                heading("Keyboard","The Android typing keyboard isn’t available in this build.")
+                content.add(text("Use Dictation → Copy, then paste into another app.",15f,muted),18)
             }
         }
-        window.decorView.systemUiVisibility =
-            if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-                android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        setContentView(scroll)
-        fun label(value: String, size: Float) = TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(ink)
-            setPadding(0, dp(10), 0, dp(10))
-            root.addView(this)
+        val active = when(page) {
+            Page.Dictation -> Page.Home
+            Page.Home,Page.History,Page.Meetings,Page.Tools -> page
+            else -> Page.Tools
         }
-        fun button(title: String, click: () -> Unit) = Button(this).apply {
-            text = title
-            isAllCaps = false
-            setOnClickListener { click() }
-            root.addView(this)
+        val bar=row().apply { setBackgroundColor(card); pad(7,4) }
+        listOf(Triple(Page.Home,"⌂","Home"),Triple(Page.History,"◷","History"),
+            Triple(Page.Meetings,"▣","Meetings"),Triple(Page.Tools,"▦","Tools")).forEach { (target, icon, label) ->
+            val selected=target==active
+            val tab=column().apply {
+                gravity=Gravity.CENTER; minimumHeight=dp(55); isFocusable=true; isSelected=selected
+                contentDescription=label
+                background=pressable(if(selected) if(dark) Color.rgb(20,65,56) else mint else card,14)
+                addView(text(icon,20f,if(selected) accent else muted,true))
+                addView(text(label,12f,if(selected) accent else muted,selected))
+                setOnClickListener { go(target) }
+            }
+            bar.addView(tab, LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin=dp(2);rightMargin=dp(2) })
         }
-        button(if (dark) "☀  Light mode" else "☾  Dark mode") {
-            prefs.edit().putBoolean("dark", !dark).apply()
-            show()
-        }.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        label("SkillType", 36f)
-        label("Local dictation", 18f)
-        action = button("Start dictation") {
+        layout.add(bar)
+    }
+    private fun home() {
+        val header=row()
+        header.addView(mark())
+        header.addView(text("SkillType",23f,bold=true).apply { isAccessibilityHeading=true },
+            LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin=dp(12) })
+        header.addView(pill(if(dark) "☀" else "☾",card,accent,44) {
+            prefs.edit().putString("appearance",if(dark) "Light" else "Dark").remove("dark").apply(); show()
+        }.apply { contentDescription=if(dark) "Switch to Light mode" else "Switch to Dark mode" },
+            LinearLayout.LayoutParams(dp(48),dp(48)))
+        content.add(header)
+        val hero=column().apply {
+            background=rounded(forest,24); pad(20,20)
+            add(text("ON-DEVICE DICTATION",12f,mint,true).apply { letterSpacing=.10f })
+            add(text("Say it.\nMake it yours.",36f,Color.WHITE,true),10)
+            add(text("Turn a quick thought into editable text.",15f,mint),8)
+            add(pill("Start dictation",mint,forest,54) { go(Page.Dictation) },17)
+        }
+        content.add(hero,21)
+        content.add(text("Quick tools",20f,bold=true).apply { isAccessibilityHeading=true },21)
+        feature("Notetaker","Write or review a meeting note.") { go(Page.Notes) }
+        feature("Scratchpad","A place for thoughts you want to keep.") { go(Page.Scratchpad) }
+        feature("Recent transcripts","Open History to review your saved text.",true) { go(Page.History) }
+    }
+    private fun dictation() {
+        heading("Dictation","On-device speech recognition")
+        action=pill("Start dictation",mint,forest,54) {
             if (recognizer != null) {
-                waiting = true
-                message = "Finishing…"
-                refresh()
-                recognizer?.stopListening()
-            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED) {
+                waiting=true; message="Finishing…"; refresh(); recognizer?.stopListening()
+            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
                 startDictation()
-            } else {
-                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-            }
-        }.apply {
-            backgroundTintList = ColorStateList.valueOf(teal)
-            setTextColor(if (dark) Color.BLACK else Color.WHITE)
+            } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),1)
         }
-        status = label(message, 15f)
-        label("Transcript", 22f)
-        label(transcript.ifBlank { "Your transcript will appear here." }, 17f)
-        button("Copy transcript") { copy(transcript) }.isEnabled = transcript.isNotBlank()
-        button("Save to History") {
-            val previous = history().filter { it != transcript }
-            val next = JSONArray()
-            (listOf(transcript) + previous).take(30).forEach { next.put(it) }
+        content.add(action,21)
+        status=text(message,15f,muted).apply { accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        content.add(status,12)
+        val sheet=column().apply {
+            pad(16,16); background=rounded(card,18)
+            add(text("Transcript",20f,bold=true))
+            add(text(transcript.ifBlank { "Your transcript will appear here." },17f).apply { setTextIsSelectable(true) },9)
+        }
+        content.add(sheet,20)
+        content.add(pill("Copy transcript",card,ink) { copy(transcript) }.apply { isEnabled=transcript.isNotBlank() },12)
+        content.add(pill("Save to History",card,ink) {
+            val next=JSONArray()
+            (listOf(transcript)+history().filter { it!=transcript }).take(30).forEach { next.put(it) }
             prefs.edit().putString("history", next.toString()).apply()
-            message = "Saved on this device."
-            show()
-        }.isEnabled = transcript.isNotBlank()
-        label("History", 22f)
-        val entries = history()
-        if (entries.isEmpty()) label("Nothing saved yet.", 15f)
-        entries.forEach { item ->
-            label(item, 16f)
-            button("Copy saved transcript") { copy(item) }
-        }
+            message="Saved on this device."; refresh()
+        }.apply { isEnabled=transcript.isNotBlank() },8)
         refresh()
+    }
+    private fun historyPage() {
+        heading("History","Transcripts saved on this phone.")
+        val saved=history()
+        if(saved.isEmpty()) feature("No transcripts yet","Save your first transcript from Dictation.") { go(Page.Dictation) }
+        saved.forEach { value ->
+            content.add(column().apply {
+                pad(16,13); background=rounded(card,18)
+                add(text(value,16f).apply { setTextIsSelectable(true) })
+                add(pill("Copy",if(dark) forest else mint,accent) { copy(value); android.widget.Toast.makeText(this@MainActivity,"Copied",0).show() },8)
+            },12)
+        }
+    }
+    private fun meetings() {
+        heading("Meetings","Keep your meeting notes together.")
+        feature("Meeting notes","Write, save or copy a note on this device.") { go(Page.Notes) }
+        content.add(text("Calendar sync, meeting links and live capture aren’t available in this Android build.",14f,muted),15)
+    }
+    private fun toolsPage() {
+        content.add(text("WORKSPACE",12f,accent,true).apply { letterSpacing=.10f })
+        heading("Tools","Keep the extra features one tap away.")
+        feature("Notetaker","Write or review a meeting note.") { go(Page.Notes) }
+        feature("Scratchpad","A place for thoughts you want to keep.") { go(Page.Scratchpad) }
+        feature("Dictionary","Save names and technical terms.") { go(Page.Dictionary) }
+        feature("Snippets","Reuse text you type often.") { go(Page.Snippets) }
+        feature("Style","Choose Light, Dark or System appearance.") { go(Page.Style) }
+        feature("Transforms","Preview a change before copying it.") { go(Page.Transforms) }
+        feature("Insights","See saved transcripts and word counts.") { go(Page.Insights) }
+        feature("Keyboard","View keyboard availability.") { go(Page.Keyboard) }
+    }
+    private fun editor(initial: String, placeholder: String) = EditText(this).apply {
+        setText(initial); hint=placeholder; textSize=16f; setTextColor(ink); setHintTextColor(muted)
+        minLines=5; gravity=Gravity.TOP; inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        setPadding(dp(14),dp(12),dp(14),dp(12)); background=rounded(card,18)
+    }
+    private fun savedText(title: String, detail: String, key: String, allowCopy: Boolean) {
+        heading(title,detail)
+        val edit=editor(prefs.getString(key,"").orEmpty(),"$title text")
+        content.add(edit,16)
+        content.add(pill("Save",mint,forest) {
+            prefs.edit().putString(key,edit.text.toString()).apply()
+            android.widget.Toast.makeText(this,"Saved on this device",0).show()
+        },12)
+        if(allowCopy) content.add(pill("Copy",card,ink) { copy(edit.text.toString()) },8)
+    }
+    private fun style() {
+        heading("Style","Choose how SkillType looks on this phone.")
+        listOf("Light","Dark","System").forEach { mode ->
+            val current=prefs.getString("appearance",if(prefs.contains("dark")) if(dark) "Dark" else "Light" else "System")
+            feature(mode,if(mode==current) "Selected" else "Switch to $mode",mode==current) {
+                prefs.edit().putString("appearance",mode).remove("dark").apply(); show()
+            }
+        }
+    }
+    private fun transforms() {
+        heading("Transforms","Review the preview before copying. The original stays unchanged.")
+        val edit=editor(transformText,"Paste or type text")
+        content.add(edit,14)
+        val preview=text("No preview yet.",16f).apply {
+            setTextIsSelectable(true); background=rounded(card,18); setPadding(dp(14),dp(10),dp(14),dp(10))
+        }
+        var result=""
+        content.add(pill("Preview clean spacing",mint,forest) {
+            result=edit.text.toString().lineSequence().joinToString("\n") { it.trim().replace(Regex("[\\t ]+")," ") }.trim()
+            preview.text=result.ifBlank { "Nothing to transform." }
+        },12)
+        content.add(preview,12)
+        content.add(pill("Copy preview",card,ink) { copy(result) },8)
+    }
+    private fun insights() {
+        heading("Insights","Based only on transcripts saved on this phone.")
+        val saved=history()
+        val words=saved.sumOf { value -> value.split(Regex("\\s+")).count { it.isNotBlank() } }
+        content.add(text("${saved.size} saved transcripts\n$words words",22f,bold=true).apply {
+            setPadding(dp(16),dp(14),dp(16),dp(14)); background=rounded(card,18)
+        },16)
+    }
+    private fun intro() {
+        val layer=FrameLayout(this).apply { setBackgroundColor(night); isClickable=true }
+        val center=FrameLayout(this)
+        val glow=View(this).apply {
+            background=GradientDrawable().apply {
+                setColors(intArrayOf(0x5508665a,0x0008665a)); gradientType=GradientDrawable.RADIAL_GRADIENT
+                gradientRadius=dp(96).toFloat()
+            }
+        }
+        center.addView(glow,FrameLayout.LayoutParams(dp(230),dp(230),Gravity.CENTER))
+        val lockup=column().apply {
+            gravity=Gravity.CENTER; importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            addView(mark(63)); addView(text("SkillType",34f,Color.WHITE,true))
+        }
+        center.addView(lockup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
+        layer.addView(center,FrameLayout.LayoutParams(-1,-1))
+        val base=screen
+        val underlying=base.getChildAt(0)
+        underlying.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        var finished=false
+        fun finish() {
+            if(finished) return
+            finished=true
+            center.animate().cancel()
+            layer.animate().alpha(0f).setDuration(220).withEndAction {
+                base.removeView(layer); underlying.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            }.start()
+        }
+        layer.addView(pill("Skip intro",mint,forest,44) { finish() },FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(24),0,dp(24),dp(44))
+        })
+        base.addView(layer,FrameLayout.LayoutParams(-1,-1))
+        center.animate().setStartDelay(140).scaleX(.48f).scaleY(.36f).setDuration(230).withEndAction {
+            if(!finished) center.animate().setStartDelay(0).scaleX(1.28f).scaleY(1.28f).setDuration(290).withEndAction {
+                if(!finished) center.animate().scaleX(.06f).scaleY(.06f).alpha(.12f).setDuration(280).withEndAction { finish() }.start()
+            }.start()
+        }.start()
     }
 
     private fun history(): List<String> = runCatching {
@@ -132,6 +381,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        if (!::action.isInitialized || page != Page.Dictation) return
         action.text = if (recognizer == null) "Start dictation" else "Stop dictation"
         action.isEnabled = !waiting
         status.text = message
