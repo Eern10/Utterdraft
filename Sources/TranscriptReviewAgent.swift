@@ -51,19 +51,36 @@ enum LocalGraphReview {
         let source: String
         let approved: [String: String]
     }
+    // Reconstruct only a spelling pass that reproduces the displayed draft.
+    // Otherwise use the current edit alone, never text the user removed.
+    static func input(for draft: Draft, rules: [String: String]) -> Input {
+        if draft.wasAutoEdited == true, let original = draft.original, !rules.isEmpty {
+            let styles: [WritingStyle] = draft.language == "en" ? WritingStyle.allCases : [.original]
+            for style in styles {
+                let source = WritingTools.output(original, language: draft.language, style: style,
+                                                 spellings: [:], snippets: [:])
+                let applied = PersonalSpelling.applyingWithMatches(rules, to: source)
+                if applied.text == draft.text {
+                    return Input(transcript: draft.text, source: source, approved: applied.matches)
+                }
+            }
+        }
+        let applied = PersonalSpelling.applyingWithMatches(rules, to: draft.text)
+        return Input(transcript: applied.text, source: draft.text, approved: applied.matches)
+    }
+
     struct Output: Decodable, Sendable {
         let status: String
         let candidate: String
         let terms: Int
     }
 
-    static func propose(baseline: String, source: String, rules: [String: String]) async -> Output? {
+    static func propose(_ input: Input) async -> Output? {
         let script = Bundle.main.resourceURL?.appendingPathComponent("ReviewAgent/review.py")
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("UtterDraft/ReviewAgent")
         guard let script, let support else { return nil }
         let interpreter = support.appendingPathComponent(".venv/bin/python3")
-        let input = Input(transcript: baseline, source: source, approved: rules)
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: run(input, interpreter: interpreter, script: script))

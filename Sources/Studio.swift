@@ -533,19 +533,21 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     func reviewTranscript(_ draft: Draft) {
         guard !busy, !reviewingTranscript, !draft.pending, !draft.text.isEmpty else { return }
         let baseline = draft.text
-        let (approved, matched) = PersonalSpelling.applyingWithMatches(rules(for: draft.language), to: baseline)
+        let input = LocalGraphReview.input(for: draft, rules: rules(for: draft.language))
+        let approved = input.transcript
         transcriptProposal = nil
         reviewingTranscript = true
         message = "Reviewing on this Mac…"
         Task {
             defer { reviewingTranscript = false }
-            let output = await LocalGraphReview.propose(baseline: approved, source: baseline,
-                                                        rules: matched)
+            let output = await LocalGraphReview.propose(input)
             let result = output?.status == "ok" ? output?.candidate : nil
             guard selected == draft.id, drafts.first(where: { $0.id == draft.id })?.text == baseline else { return }
+            let terms = output?.terms ?? 0
+            let context = terms == 1 ? "1 Dictionary match" : "\(terms) Dictionary matches"
             if let result, result != baseline, TranscriptReviewAgent.accepts(result, basedOn: approved) {
                 transcriptProposal = .init(draftID: draft.id, baseline: baseline, candidate: result,
-                                           source: (output?.terms ?? 0) > 0 ? "Local agent · Dictionary context" : "Local agent · formatting")
+                                           source: terms > 0 ? "Local agent · " + context : "Local agent · formatting")
                 message = "Suggestion ready. Nothing has been replaced."
             } else if approved != baseline {
                 transcriptProposal = .init(draftID: draft.id, baseline: baseline, candidate: approved, source: "Your Dictionary")
@@ -559,6 +561,8 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
                     message = "Ollama didn’t respond. Try local review again. Your transcript is unchanged."
                 } else if output == nil {
                     message = "Local review couldn’t finish. Check the Mac review runtime. Your transcript is unchanged."
+                } else if result == baseline {
+                    message = terms > 0 ? "Reviewed locally with \(context). No changes needed." : "Reviewed locally. No changes needed."
                 } else if output?.status == "rejected" {
                     message = "The model returned an invalid or unsafe edit. Your transcript is unchanged."
                 } else {

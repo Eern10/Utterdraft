@@ -30,3 +30,7 @@ The canonical app now includes all three mode entry points. Version 1.5 uses a b
 Scope covers private Ollama startup, applied Dictionary matches, bounded generation retry and review feedback. Preserve user approval and the existing bundle and draft locations.
 
 Verified with Scripts/build.sh, Scripts/test.sh (79 checks), and nine ReviewAgent unit tests. Live Qwen checks preserved SIP 480, 5:30 and an approved name. The Swift bridge completed while a test listener occupied port 11434 without contacting that listener. The extracted archive passed strict deep signature verification. Manual Studio interaction and wider multilingual model quality remain open.
+
+## Mac 1.5.2 microphone review
+
+Corrected the loss of retrieval context when dictation had already applied a spelling rule. Verified the staged Mac bundle with 82 Swift/integration checks and nine graph checks. A synthetic sentence played through Mac speakers and captured by the built-in microphone produced an approved BlueLantern spelling and one Dictionary match in Studio. Also verified preview, approval, persisted edits, and preservation of the raw recognition. Removed both test drafts and the temporary entry. Human voice quality remains untested.

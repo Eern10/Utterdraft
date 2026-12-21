@@ -16,7 +16,7 @@ with wave.open(sys.argv[1], 'wb') as f:
     f.writeframes(bytes(32000))
 PY
 echo 'invalid audio fixture' > "$temp/broken.mp3"
-xcrun swiftc -swift-version 5 -parse-as-library "$project/Sources/"{Library,TranscriptReviewAgent}.swift "$project/Tests/TranscriptReviewAgentTests.swift" -o "$temp/review-tests"
+xcrun swiftc -swift-version 5 -parse-as-library "$project/Sources/"{Library,Writing,TranscriptReviewAgent}.swift "$project/Tests/TranscriptReviewAgentTests.swift" -o "$temp/review-tests"
 "$temp/review-tests"
 app_sources=()
 for source in "$project"/Sources/*.swift; do

@@ -30,3 +30,7 @@ Swift sends only Dictionary entries applied to this draft. The graph selects up 
 Run the offline graph tests from the repository root with
 
     "$HOME/Library/Application Support/UtterDraft/ReviewAgent/.venv/bin/python3" -B -m unittest discover -s ReviewAgent
+
+## Mac 1.5.2
+
+For an automatically corrected draft, review checks whether applying the current spelling rules to the original recognition (with optional cleanup) exactly reproduces the displayed text. If so, it retrieves terms from the pre-correction wording while formatting the displayed text. Otherwise it uses only the current edit. The preview or the no-change message shows the number of retrieved Dictionary matches when present.
