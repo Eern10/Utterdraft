@@ -16,5 +16,11 @@ with wave.open(sys.argv[1], 'wb') as f:
     f.writeframes(bytes(32000))
 PY
 echo 'invalid audio fixture' > "$temp/broken.mp3"
-xcrun swiftc -swift-version 5 -parse-as-library "$project/Sources/"{Library,Engine,Desktop,Billing,Cloud,LiveSpeech,Writing,Productivity,Memory,Studio}.swift "$project/Tests/Integration.swift" -o "$temp/tests"
+xcrun swiftc -swift-version 5 -parse-as-library "$project/Sources/"{Library,TranscriptReviewAgent}.swift "$project/Tests/TranscriptReviewAgentTests.swift" -o "$temp/review-tests"
+"$temp/review-tests"
+app_sources=()
+for source in "$project"/Sources/*.swift; do
+    [[ "${source##*/}" == Main.swift ]] || app_sources+=("$source")
+done
+xcrun swiftc -swift-version 5 -parse-as-library "${app_sources[@]}" "$project/Tests/Integration.swift" -o "$temp/tests"
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' "$temp/tests" "$application" "$temp"
