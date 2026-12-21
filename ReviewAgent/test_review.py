@@ -1,5 +1,7 @@
 import unittest
 from review import review
+from urllib.error import HTTPError
+from unittest.mock import Mock
 
 class GraphReviewTests(unittest.TestCase):
     def test_retrieves_approved_terms_from_original_only(self):
@@ -32,6 +34,28 @@ class GraphReviewTests(unittest.TestCase):
     def test_does_not_match_partial_name(self):
         payload = {"transcript": "Samir said hi", "approved": {"Sam": "Shreyam"}}
         self.assertEqual(review(payload, lambda *_: "Samir said hi.")["terms"], 0)
+
+    def test_late_dictionary_entry(self):
+        rules = {f"unused{i}": "other" for i in range(501)}
+        rules["café"] = "Café"
+        result = review({"transcript": "Café", "source": "CAFE\u0301", "approved": rules},
+                        lambda *_: "Café.")
+        self.assertEqual(result["terms"], 1)
+
+    def test_malformed_reply_retries_once(self):
+        model = Mock(side_effect=[ValueError(), "Hello."])
+        self.assertEqual(review({"transcript": "hello"}, model)["candidate"], "Hello.")
+        self.assertEqual(model.call_count, 2)
+
+    def test_missing_model_is_distinct(self):
+        model = Mock(side_effect=HTTPError("local", 404, "missing", {}, None))
+        self.assertEqual(review({"transcript": "hello"}, model)["status"], "model_missing")
+        model.assert_called_once()
+
+    def test_invalid_source_skips_generation(self):
+        model = Mock()
+        self.assertEqual(review({"transcript": "hi", "source": None}, model)["status"], "invalid_input")
+        model.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

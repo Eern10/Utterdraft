@@ -533,14 +533,14 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     func reviewTranscript(_ draft: Draft) {
         guard !busy, !reviewingTranscript, !draft.pending, !draft.text.isEmpty else { return }
         let baseline = draft.text
-        let approved = PersonalSpelling.apply(rules(for: draft.language), to: baseline)
+        let (approved, matched) = PersonalSpelling.applyingWithMatches(rules(for: draft.language), to: baseline)
         transcriptProposal = nil
         reviewingTranscript = true
         message = "Reviewing on this Mac…"
         Task {
             defer { reviewingTranscript = false }
             let output = await LocalGraphReview.propose(baseline: approved, source: baseline,
-                                                        rules: rules(for: draft.language))
+                                                        rules: matched)
             let result = output?.status == "ok" ? output?.candidate : nil
             guard selected == draft.id, drafts.first(where: { $0.id == draft.id })?.text == baseline else { return }
             if let result, result != baseline, TranscriptReviewAgent.accepts(result, basedOn: approved) {
@@ -553,8 +553,14 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
             } else {
                 if output?.status == "too_long" {
                     message = "This draft is too long for local review. Try a shorter take. Your transcript is unchanged."
-                } else if output == nil || output?.status == "offline" {
-                    message = "Start the local review model to use AI here. Your transcript is unchanged."
+                } else if output?.status == "model_missing" {
+                    message = "The local review model qwen2.5:1.5b is missing. Your transcript is unchanged."
+                } else if output?.status == "offline" {
+                    message = "Ollama didn’t respond. Try local review again. Your transcript is unchanged."
+                } else if output == nil {
+                    message = "Local review couldn’t finish. Check the Mac review runtime. Your transcript is unchanged."
+                } else if output?.status == "rejected" {
+                    message = "The model returned an invalid or unsafe edit. Your transcript is unchanged."
                 } else {
                     message = "No safe formatting changes suggested. Your transcript is unchanged."
                 }

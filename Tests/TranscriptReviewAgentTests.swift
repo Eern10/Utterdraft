@@ -8,6 +8,10 @@ struct TranscriptReviewAgentTests {
             print("PASS: \(label)")
         }
 
+        let retrieved = PersonalSpelling.applyingWithMatches(
+            ["new york": "NYC", "york": "York", "unused": "Private"], to: "visit New York")
+        try check(retrieved.text == "visit NYC" && retrieved.matches == ["new york": "NYC"],
+                  "send only the applied dictionary match")
         let raw = "don't open SIP 480 at 5:30"
         try check(TranscriptReviewAgent.accepts("Don’t open SIP 480 at 5:30.", basedOn: raw), "format without rewriting")
         try check(!TranscriptReviewAgent.accepts("Do open SIP 480 at 5:30.", basedOn: raw), "reject removed negation")

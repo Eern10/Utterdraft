@@ -89,19 +89,26 @@ struct LanguageChoice: Identifiable {
 
 enum PersonalSpelling {
     static func apply(_ rules: [String: String], to text: String) -> String {
-        guard !rules.isEmpty else { return text }
+        applyingWithMatches(rules, to: text).text
+    }
+
+    static func applyingWithMatches(_ rules: [String: String], to text: String)
+        -> (text: String, matches: [String: String]) {
+        var matches = [String: String]()
+        guard !rules.isEmpty else { return (text, matches) }
         let keys = rules.keys.sorted { $0.count > $1.count }
         let alternatives = keys.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         let pattern = #"(?<![\p{L}\p{M}\p{N}_])(?:"# + alternatives + #")(?![\p{L}\p{M}\p{N}_])"#
-        guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
+        guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return (text, matches) }
         let input = text as NSString
         let output = NSMutableString(string: text)
         for match in expression.matches(in: text, range: NSRange(location: 0, length: input.length)).reversed() {
             let recognized = input.substring(with: match.range)
             if let key = keys.first(where: { $0.caseInsensitiveCompare(recognized) == .orderedSame }), let value = rules[key] {
+                matches[key] = value
                 output.replaceCharacters(in: match.range, with: value)
             }
         }
-        return output as String
+        return (output as String, matches)
     }
 }

@@ -20,3 +20,13 @@ Start Ollama locally (do not expose it publicly), then pull the local model:
 Ollama and the model are optional for the rest of the app. This small model is a starting point for low-memory Macs; real multilingual quality should be measured before using a larger model by default.
 
 **Optional audio retry:** Enable **Retry short, unclear Studio takes once** to allow one more offline transcription pass before normal audio deletion. The alternate is shown separately. Imports, long takes, hosted speech, shortcuts and spoken commands do not use this path.
+
+## Mac 1.5.1
+
+When both `ollama/bin/ollama` and `models/` exist under `~/Library/Application Support/UtterDraft/ReviewAgent/`, review starts a private loopback server with that model store and shuts it down after review. A separate running Ollama instance on port 11434 is left alone. If the private store lacks the model, install it into that store. Without the private runtime, review uses the local server on port 11434.
+
+Swift sends only Dictionary entries applied to this draft. The graph selects up to eight matches against the text before spelling correction. Malformed or unsafe generations get one retry. Connection errors and missing models skip generation retries. The input limit is 3,600 UTF-8 bytes.
+
+Run the offline graph tests from the repository root with
+
+    "$HOME/Library/Application Support/UtterDraft/ReviewAgent/.venv/bin/python3" -B -m unittest discover -s ReviewAgent
