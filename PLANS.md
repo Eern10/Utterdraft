@@ -34,3 +34,7 @@ Verified with Scripts/build.sh, Scripts/test.sh (79 checks), and nine ReviewAgen
 ## Mac 1.5.2 microphone review
 
 Corrected the loss of retrieval context when dictation had already applied a spelling rule. Verified the staged Mac bundle with 82 Swift/integration checks and nine graph checks. A synthetic sentence played through Mac speakers and captured by the built-in microphone produced an approved BlueLantern spelling and one Dictionary match in Studio. Also verified preview, approval, persisted edits, and preservation of the raw recognition. Removed both test drafts and the temporary entry. Human voice quality remains untested.
+
+## Mac 1.5.3 Studio speech detection
+
+Restored local voice activity detection for Studio microphone recordings after a diagnostic bypass. Leave file imports and hosted routes unchanged. Studio retains audio for retry on no-speech failures. Scripts/test.sh passed 83 checks including a microphone retry with audible hum. Scripts/test-speech-activity.sh passed with Base and Turbo on fan noise alone and mixed with speech, with cleanup on and off. Nine graph tests passed. These fixtures do not establish accuracy for a particular speaker.

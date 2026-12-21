@@ -101,6 +101,16 @@ struct Integration {
         try expect(again.edit(again.draft!, text: original), "Original can be restored")
         try expect(NSPasteboard.general.changeCount == clipboardVersion, "Recognition, failure, retry, and editing leave the clipboard untouched")
 
+        let hum = try library.create(source: "Microphone", language: "auto")
+        try FileManager.default.copyItem(at: temp.appendingPathComponent("hum.wav"), to: library.audio(hum.id))
+        again.retry(hum)
+        try await waitForIdle(again)
+        try expect(again.draft?.id == hum.id && again.draft?.pending == true &&
+                   again.draft?.problem == LocalSpeechIssue.noSpeech.localizedDescription &&
+                   FileManager.default.fileExists(atPath: library.audio(hum.id).path),
+                   "Studio rejects audible hum and preserves the microphone take for retry")
+        again.delete(hum)
+
         again.importAudio(temp.appendingPathComponent("silence.wav"))
         try await waitForIdle(again)
         guard let silent = again.draft else { throw AppIssue("No silent draft") }

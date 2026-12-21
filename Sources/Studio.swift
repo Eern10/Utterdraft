@@ -442,9 +442,9 @@ final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
         setPhase(.recognizing)
         let live = liveSpeech
         let reduceNoise = self.reduceNoise
-        // Studio diagnostic bypass: keep the speech gate for external insertion
-        // and spoken commands. Imported and cloud paths are unchanged.
-        let requireSpeech = source == nil && (draft.source == "Spoken command" || (external && draft.source == "Microphone"))
+        // Long pauses around Studio dictation can cause invented text.
+        // Use the same speech detector as shortcut dictation on local microphone takes.
+        let requireSpeech = source == nil && (draft.source == "Spoken command" || draft.source == "Microphone")
         let qualityEngine = preferQualitySpeech && qualitySpeechAvailable ? qualityModel.map { LocalEngine(executable: engine.executable, model: $0) } : nil
         let canRetryTake = retryRoughTakes && !external && !commandCapture && source == nil
             && live == nil && !useCloud && draft.source == "Microphone"

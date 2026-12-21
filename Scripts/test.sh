@@ -10,10 +10,14 @@ trap 'rm -rf "$temp"' EXIT
 /usr/bin/say -v Samantha -o "$temp/command.aiff" "Insert my signature."
 /usr/bin/afconvert -f m4af -d aac "$temp/spoken.aiff" "$temp/spoken.m4a"
 python3 - "$temp/silence.wav" <<'PY'
-import sys, wave
+import sys, wave, math, struct, pathlib
 with wave.open(sys.argv[1], 'wb') as f:
     f.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
     f.writeframes(bytes(32000))
+with wave.open(str(pathlib.Path(sys.argv[1]).with_name('hum.wav')), 'wb') as f:
+    f.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+    f.writeframes(b''.join(struct.pack('<h', int(1200 * math.sin(2 * math.pi * 82 * i / 16000)))
+                           for i in range(64000)))
 PY
 echo 'invalid audio fixture' > "$temp/broken.mp3"
 xcrun swiftc -swift-version 5 -parse-as-library "$project/Sources/"{Library,Writing,TranscriptReviewAgent}.swift "$project/Tests/TranscriptReviewAgentTests.swift" -o "$temp/review-tests"
