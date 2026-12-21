@@ -23,6 +23,16 @@ struct Integration {
         let temp = URL(fileURLWithPath: args[2])
         let engine = LocalEngine(executable: app.appendingPathComponent("Contents/Helpers/whisper-cli"),
                                  model: app.appendingPathComponent("Contents/Resources/ggml-base-q5_1.bin"))
+        try expect(WritingProfile.classify("com.apple.mail") == .email && WritingProfile.classify("com.example.browser") == .other,
+                   "App profiles classify known apps and leave browsers in Other")
+        let importedTerms = try TermImport.parse("sip four eighty\tSIP 480\nNet call\tNetcall")
+        try expect(importedTerms.count == 2 && importedTerms[0].1 == "SIP 480", "TSV vocabulary import parses complete rows")
+        try expect((try? TermImport.parse("duplicate\tone\nDUPLICATE\ttwo")) == nil, "TSV vocabulary import rejects duplicate keys")
+        let quietPreview = Data(repeating: 0, count: 640 * 8)
+        let loudFrame = Data(repeating: 4, count: 640)
+        try expect(!PreviewVoiceActivity.hasSustainedSignal(quietPreview), "Preview gate skips silence")
+        try expect(!PreviewVoiceActivity.hasSustainedSignal(loudFrame + quietPreview), "Preview gate skips a single transient frame")
+        try expect(PreviewVoiceActivity.hasSustainedSignal(loudFrame + loudFrame + loudFrame + quietPreview), "Preview gate accepts a sustained PCM signal")
         var reader = RecordingReader(app.appendingPathComponent("Contents/Resources/Sample.wav"))
         let initial = try reader.read()
         let partial = try LocalPreview.recognize(Data(initial.prefix(192000)), engine: engine, language: "en")
@@ -103,11 +113,21 @@ struct Integration {
         again.delete(again.draft!)
         try expect(again.drafts.count == 1 && again.draft?.id == complete.id, "History reselects a surviving draft")
         let element = AXUIElementCreateApplication(getpid())
+        try expect(InsertionTarget.secureFieldSubrole(kAXSecureTextFieldSubrole as String), "AX secure text field blocks shortcut capture")
+        try expect(!InsertionTarget.secureFieldSubrole(nil) && !InsertionTarget.secureFieldSubrole("AXSearchField"), "Normal and unspecified subroles are not treated as passwords")
         let target = InsertionTarget(pid: getpid(), element: element, selection: CFRange(location: 4, length: 0))
         let moved = InsertionTarget(pid: getpid(), element: element, selection: CFRange(location: 5, length: 0))
         let changed = InsertionTarget(pid: getpid(), element: AXUIElementCreateSystemWide(), selection: target.selection)
         try expect(target.matches(target) && !target.matches(moved) && !target.matches(changed), "Changed cursor or field prevents insertion")
         var written: [String] = []
+        let firstWindow = AXUIElementCreateApplication(getpid())
+        let secondWindow = AXUIElementCreateSystemWide()
+        let range = CFRange(location:4,length:3)
+        let originalTarget = InsertionTarget(pid:getpid(), element:element, selection:range, window:firstWindow, selectedSnapshot:"old")
+        let otherWindow = InsertionTarget(pid:getpid(), element:element, selection:range, window:secondWindow, selectedSnapshot:"old")
+        let changedContent = InsertionTarget(pid:getpid(), element:element, selection:range, window:firstWindow, selectedSnapshot:"new")
+        try expect(!originalTarget.matches(otherWindow), "A different window blocks insertion even when the field identity and range appear unchanged")
+        try expect(!originalTarget.matches(changedContent), "A changed highlight blocks replacement even at the same range")
         let successful = target.apply("Hello.", language: "en", capture: { target }, neighbor: { _ in nil }) {
             written.append($0)
             return true
@@ -140,6 +160,12 @@ struct Integration {
         try expect(formatting("Uh-huh, I like the museum and UM.", "en") == "Uh-huh, I like the museum and UM.", "Cleanup preserves compounds, meaningful words and uppercase initials")
         try expect(formatting("Um, exemplo.", "pt") == "Um, exemplo.", "Non-English wording remains intact")
         try expect(WritingTools.output("Um, yes.", language: "en", style: .original, spellings: [:], snippets: [:]) == "Um, yes.", "Original mode retains all recognized words")
+        let polish = { (raw: String, language: String) in
+            WritingTools.output(raw, language: language, style: .polish, spellings: [:], snippets: [:])
+        }
+        try expect(polish("Um, check the logs , but don't open ticket SIP-480.", "en") == "Check the logs, but don't open ticket SIP-480.", "Polish keeps codes and negation")
+        try expect(polish("Bitte nicht !", "de") == "Bitte nicht !", "Polish leaves other languages alone")
+        try expect(polish("Keep v1.2 and help@example.com.", "en") == "Keep v1.2 and help@example.com.", "Polish keeps version numbers and addresses")
         let signature = "Kind regards,\nSam"
         try expect(again.saveSnippet(name: " MY   SIGNATURE ", body: signature), "Multiline snippet saved")
         again.writingStyle = .clean; again.holdToTalk = true

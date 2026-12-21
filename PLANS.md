@@ -24,3 +24,9 @@ Current Mac can exercise capture, local recognition, batch fixtures and real Mac
 ## 1.5 handoff
 
 The canonical app now includes all three mode entry points. Version 1.5 uses a bounded local search workflow with a private calendar or picked-file source and one approved draft write. Remaining release gates include real cursor and microphone acceptance, real calendar consent, staging model and merchant tests, supported-OS and multilingual quality matrices, and notarized distribution. Windows and iOS require separate native implementations and device evidence.
+
+## Mac 1.5.1 local review
+
+Scope covers private Ollama startup, applied Dictionary matches, bounded generation retry and review feedback. Preserve user approval and the existing bundle and draft locations.
+
+Verified with Scripts/build.sh, Scripts/test.sh (79 checks), and nine ReviewAgent unit tests. Live Qwen checks preserved SIP 480, 5:30 and an approved name. The Swift bridge completed while a test listener occupied port 11434 without contacting that listener. The extracted archive passed strict deep signature verification. Manual Studio interaction and wider multilingual model quality remain open.
