@@ -8,6 +8,8 @@ Three native apps, each with its own speech engine and local storage. **Green** 
 
 ## macOS
 
+**[Open the source-level Mac architecture →](macos-system.md)** See the native modules, speech subprocess, on-disk stores, local AI review and hosted boundary in one diagram.
+
 **Workflow:** Capture → local Whisper transcript → optional Dictionary-assisted AI review in Studio → approve or keep the original → copy or save to History. Hotkey dictation checks the target before pasting and saves the draft if focus changes.
 
 **Stack:** SwiftUI, AppKit, whisper.cpp, CMake, Python, LangGraph, Ollama and Qwen. **Next:** public Mac signing/notarization, production backend deployment and release security review.
