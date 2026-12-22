@@ -4,6 +4,8 @@
 
 A native voice workspace for **recording, reviewing, and reusing speech**. This repository contains separate projects for Mac, iPhone, and Android.
 
+**[View the architecture diagrams →](docs/architecture/README.md)** · Mac, iPhone, and Android, with built and pending components marked.
+
 <img src="docs/showcase/skilltype-studio.svg" alt="Illustrated Studio workflow: recording waveform, transcript review, and a draft in History" width="960" />
 
 *Product illustration with a sample transcript, not a screenshot.*

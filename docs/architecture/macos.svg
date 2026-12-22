@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="name desc" viewBox="0 0 960 600">
+<title id="name">UtterDraft macOS architecture</title><desc id="desc">Green boxes are implemented. White dashed boxes are pending or not verified.</desc>
+<rect x="1" y="1" width="958" height="598" rx="26" fill="#f4f0e7" stroke="#b4bfb2"/>
+<path d="M28 1h904a27 27 0 0 1 27 27v112H1V28A27 27 0 0 1 28 1Z" fill="#12352d"/>
+<g font-family="system-ui, sans-serif">
+<text x="36" y="34" font-size="13" fill="#a8e5c5" font-weight="700">DESKTOP / 01  /  UTTERDRAFT</text>
+<text x="36" y="87" font-size="44" fill="#ffffff" font-weight="750">macOS architecture</text>
+<text x="38" y="118" font-size="16" fill="#d6e9df" font-weight="500">Offline dictation with an optional local review step.</text>
+<path d="M763 71h22l8-22 10 43 12-61 12 73 10-49 9 16h63" fill="none" stroke="#9fdfb8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36" y="170" font-size="13" fill="#35574a" font-weight="750">PRIMARY DATA FLOW</text>
+<rect x="36" y="185" width="207" height="77" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="50" y="216" font-size="18" fill="#173b2f" font-weight="700">Capture</text><text x="50" y="240" font-size="13" fill="#18362e" font-weight="500">Mic or local audio</text>
+<path d="M246 224h11m-4-4 4 4-4 4" fill="none" stroke="#43755f" stroke-width="1.6"/>
+<rect x="262" y="185" width="207" height="77" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="276" y="216" font-size="18" fill="#173b2f" font-weight="700">Transcribe</text><text x="276" y="240" font-size="13" fill="#18362e" font-weight="500">Whisper via whisper.cpp</text>
+<path d="M472 224h11m-4-4 4 4-4 4" fill="none" stroke="#43755f" stroke-width="1.6"/>
+<rect x="488" y="185" width="207" height="77" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="502" y="216" font-size="18" fill="#173b2f" font-weight="700">Review</text><text x="502" y="240" font-size="13" fill="#18362e" font-weight="500">SwiftUI Studio editor</text>
+<path d="M698 224h11m-4-4 4 4-4 4" fill="none" stroke="#43755f" stroke-width="1.6"/>
+<rect x="714" y="185" width="207" height="77" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="728" y="216" font-size="18" fill="#173b2f" font-weight="700">Reuse</text><text x="728" y="240" font-size="13" fill="#18362e" font-weight="500">History, copy, safe insert</text>
+
+<text x="36" y="295" font-size="13" fill="#226145" font-weight="750">●  IMPLEMENTED IN SOURCE</text><text x="499" y="295" font-size="13" fill="#35574a" font-weight="750">○  PENDING OR UNVERIFIED</text>
+<rect x="36" y="311" width="425" height="53" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="50" y="332" font-size="15" fill="#173b2f" font-weight="700">Desktop integration</text><text x="50" y="352" font-size="13" fill="#18362e" font-weight="500">Global hotkey and focus check before paste</text>
+<rect x="36" y="372" width="425" height="53" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="50" y="393" font-size="15" fill="#173b2f" font-weight="700">Local vocabulary</text><text x="50" y="413" font-size="13" fill="#18362e" font-weight="500">Dictionary and phrase replacements</text>
+<rect x="36" y="433" width="425" height="53" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="50" y="454" font-size="15" fill="#173b2f" font-weight="700">Optional AI review</text><text x="50" y="474" font-size="13" fill="#18362e" font-weight="500">LangGraph + Dictionary RAG + Ollama/Qwen</text>
+<rect x="36" y="494" width="425" height="53" rx="12" fill="#dcf5e4" stroke="#68a982" /><text x="50" y="515" font-size="15" fill="#173b2f" font-weight="700">Review before applying</text><text x="50" y="535" font-size="13" fill="#18362e" font-weight="500">Preview suggestion; original stays available</text>
+<rect x="498" y="311" width="425" height="53" rx="12" fill="#ffffff" stroke="#98aba1" stroke-dasharray="5 4"/><text x="512" y="332" font-size="15" fill="#173b2f" font-weight="700">Custom model training</text><text x="512" y="352" font-size="13" fill="#18362e" font-weight="500">No custom-trained weights</text>
+<rect x="498" y="372" width="425" height="53" rx="12" fill="#ffffff" stroke="#98aba1" stroke-dasharray="5 4"/><text x="512" y="393" font-size="15" fill="#173b2f" font-weight="700">Hosted production gateway</text><text x="512" y="413" font-size="13" fill="#18362e" font-weight="500">Prototype only; not a live dependency</text>
+<rect x="498" y="433" width="425" height="53" rx="12" fill="#ffffff" stroke="#98aba1" stroke-dasharray="5 4"/><text x="512" y="454" font-size="15" fill="#173b2f" font-weight="700">Live Slack workspace integration</text><text x="512" y="474" font-size="13" fill="#18362e" font-weight="500">Read-only pilot; live access unverified</text>
+<text x="36" y="581" font-size="12" fill="#47645a" font-weight="600">Green = implemented in source  ·  White = pending or unverified  ·  Not a release checklist</text>
+</g></svg>
