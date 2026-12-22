@@ -2,9 +2,9 @@
 
 Three native apps, each with its own speech engine and local storage. **Green** means the pictured component is implemented in source. **White** means the capability is not built, not live, or still needs verification, as labeled. A green setup screen does not imply a live integration. Each diagram shows the full user journey, including where data stays, what happens when something fails, and which steps are optional. It also shows the tech stack, deployment readiness, and security and privacy. White sidebar notes call out specific pending or unverified work. Green safeguards describe specific behavior, not a completed security audit.
 
-- [macOS](#macos)
-- [iPhone](#iphone)
-- [Android](#android)
+- [macOS system architecture](macos-system.md) · [Overview](#macos)
+- [iPhone system architecture](ios-system.md) · [Overview](#iphone)
+- [Android system architecture](android-system.md) · [Overview](#android)
 
 ## macOS
 
@@ -20,6 +20,8 @@ Three native apps, each with its own speech engine and local storage. **Green** 
 
 ## iPhone
 
+**[Open the source-level iPhone architecture →](ios-system.md)**
+
 **Workflow:** Choose a language → allow mic access → record → stop and play back → transcribe on device → edit, save, copy or share. If transcription fails, the recording stays available for retry.
 
 **Stack:** Swift, SwiftUI, AVFoundation, Apple Speech, UIKit and Xcode. **Next:** physical-device checks, TestFlight/App Store distribution, live gateway verification and release privacy review.
@@ -29,6 +31,8 @@ Three native apps, each with its own speech engine and local storage. **Green** 
 [iPhone source](https://github.com/Eern10/UtterDraft/tree/ios-mvp/iOS/Sources) · [iPhone project guide](https://github.com/Eern10/UtterDraft/tree/ios-mvp/iOS). The embedded keyboard is for typing. Meet and Teams shortcuts open a meeting link; they do not capture the meeting.
 
 ## Android
+
+**[Open the source-level Android architecture →](android-system.md)**
 
 **Workflow:** Choose an offline language → allow mic access → dictate on device → review and copy → revisit or delete a saved transcript. Each tool keeps its own list, and Back returns to the tab that opened it.
 
