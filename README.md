@@ -20,6 +20,10 @@ A native voice workspace for **recording, reviewing, and reusing speech**. This 
 | [iPhone app](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS/Sources) | [iOS project guide](https://github.com/Eern10/skilltype/tree/ios-mvp/iOS) | Recording, playback, transcript review and sharing; typing keyboard |
 | [Android app](https://github.com/Eern10/skilltype/tree/android-mvp/Android/app/src/main) | [Android project guide](https://github.com/Eern10/skilltype/tree/android-mvp/Android) | In-app dictation, local transcript history and saved tool entries |
 
+## Design
+
+The iPhone’s **Quiet Signal** redesign was developed with Figma. The Mac launch animation is an editable **Figma prototype concept**, not a shipped app update. [View the design notes and prototype source](docs/design/README.md).
+
 ## Tech stack
 
 | Layer | Technologies | What they do |
